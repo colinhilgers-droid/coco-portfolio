@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "../../lib/supabase";
+import { supabase } from "../lib/supabase";
 
 const ADMIN_ID = "bcc68b48-9c17-464b-b4e4-459124d64398";
 
