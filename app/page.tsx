@@ -1,36 +1,25 @@
+import { supabase } from "../lib/supabase";
 
-const photographs = [
-  {
-    title: "Human connection",
-    location: "Portrait",
-    image:
-      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1400&q=85",
-    className: "photo-large",
-  },
-  {
-    title: "A quiet moment",
-    location: "Portrait",
-    image:
-      "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=1200&q=85",
-    className: "photo-small",
-  },
-  {
-    title: "Between moments",
-    location: "People",
-    image:
-      "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=1400&q=85",
-    className: "photo-large",
-  },
-];
+export default async function Home() {
+  const { data: photographs } = await supabase
+    .from("photos")
+    .select("id, title, location, taken_at, storage_path, sort_order")
+    .eq("is_published", true)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
 
-export default function Home() {
+  const photos = (photographs || []).map((photo, index) => ({
+    ...photo,
+    image: supabase.storage
+      .from("portfolio")
+      .getPublicUrl(photo.storage_path).data.publicUrl,
+    className: index % 2 === 0 ? "photo-large" : "photo-small",
+  }));
+
   return (
     <main>
       <nav className="navigation">
-        <a href="#" className="logo">
-          COCO<span>.</span>
-        </a>
-
+        <a href="#" className="logo">COCO<span>.</span></a>
         <div className="nav-links">
           <a href="#portfolio">Portfolio</a>
           <a href="#about">About</a>
@@ -40,20 +29,9 @@ export default function Home() {
 
       <section className="hero">
         <p className="eyebrow">PHOTOGRAPHY / PEOPLE / MOMENTS</p>
-
-        <h1>
-          Human
-          <br />
-          <em>moments.</em>
-        </h1>
-
+        <h1>Human<br /><em>moments.</em></h1>
         <div className="hero-bottom">
-          <p>
-            Photographs of people, places
-            <br />
-            and the moments in between.
-          </p>
-
+          <p>Photographs of people, places<br />and the moments in between.</p>
           <a href="#portfolio">DISCOVER THE WORK ↓</a>
         </div>
       </section>
@@ -61,35 +39,33 @@ export default function Home() {
       <section className="portfolio" id="portfolio">
         <div className="section-heading">
           <span>SELECTED WORK</span>
-          <span>01 — 03</span>
+          <span>{String(photos.length).padStart(2, "0")} PHOTOS</span>
         </div>
 
         <div className="photo-grid">
-          {photographs.map((photo, index) => (
-            <article className={photo.className} key={index}>
-              <img src={photo.image} alt={photo.title} />
-
+          {photos.map((photo) => (
+            <article className={photo.className} key={photo.id}>
+              <img src={photo.image} alt={photo.title || "COCO photography"} />
               <div className="photo-caption">
                 <div>
-                  <h2>{photo.title}</h2>
-                  <span>{photo.location}</span>
+                  <h2>{photo.title || "Untitled"}</h2>
+                  <span>{photo.location || " "}</span>
                 </div>
-                <span>0{index + 1}</span>
               </div>
             </article>
           ))}
         </div>
+
+        {photos.length === 0 && (
+          <p className="about-note">
+            New photographs coming soon.
+          </p>
+        )}
       </section>
 
       <section className="about" id="about">
         <p className="eyebrow">A LITTLE ABOUT THE WORK</p>
-
-        <h2>
-          Photography is
-          <br />
-          about <em>people.</em>
-        </h2>
-
+        <h2>Photography is<br />about <em>people.</em></h2>
         <p className="about-note">
           A personal collection of encounters, faces and fleeting moments.
         </p>
