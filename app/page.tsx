@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "../lib/supabase";
+import { supabase } from "../../lib/supabase";
 
 const ADMIN_ID = "bcc68b48-9c17-464b-b4e4-459124d64398";
 
@@ -20,6 +20,7 @@ export default function AdminPage() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       const currentUser = data.session?.user;
+
       if (currentUser?.id === ADMIN_ID) {
         setUser(currentUser);
       } else if (currentUser) {
@@ -57,7 +58,7 @@ export default function AdminPage() {
     setMessage("Uploading photos...");
 
     let success = 0;
-    let failed = 0;
+    const errors: string[] = [];
 
     for (const file of files) {
       const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
@@ -71,7 +72,7 @@ export default function AdminPage() {
         });
 
       if (uploadError) {
-        failed++;
+        errors.push(`${file.name}: STORAGE - ${uploadError.message}`);
         continue;
       }
 
@@ -87,15 +88,16 @@ export default function AdminPage() {
 
       if (insertError) {
         await supabase.storage.from("portfolio").remove([path]);
-        failed++;
+        errors.push(`${file.name}: DATABASE - ${insertError.message}`);
       } else {
         success++;
       }
     }
 
     setMessage(
-      `${success} photo(s) imported successfully. ${failed} failed.`
+      `${success} imported. ${errors.length} failed.\n${errors.join("\n")}`
     );
+
     setFiles([]);
     setLoading(false);
   }
@@ -180,6 +182,7 @@ export default function AdminPage() {
               marginBottom: "35px",
             }}>
               <p style={{ color: "#999" }}>Photo administration</p>
+
               <button onClick={handleLogout} style={{
                 background: "transparent",
                 color: "#999",
@@ -215,7 +218,7 @@ export default function AdminPage() {
                 {files.length} photo(s) selected
               </p>
 
-              <label>Location (optional, shared by this batch)</label>
+              <label>Location (optional)</label>
               <input
                 type="text"
                 value={location}
@@ -224,7 +227,7 @@ export default function AdminPage() {
                 style={inputStyle}
               />
 
-              <label>Date taken (optional, shared by this batch)</label>
+              <label>Date taken (optional)</label>
               <input
                 type="date"
                 value={date}
@@ -261,9 +264,15 @@ export default function AdminPage() {
         )}
 
         {message && (
-          <p style={{ marginTop: "25px", color: "#EAE8E3" }}>
+          <pre style={{
+            marginTop: "25px",
+            color: "#EAE8E3",
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+            fontSize: "13px",
+          }}>
             {message}
-          </p>
+          </pre>
         )}
       </div>
     </main>
