@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -32,6 +31,13 @@ export default function AdminPage() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [savingOrder, setSavingOrder] = useState(false);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editLocation, setEditLocation] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
 
   async function loadPhotos() {
     const { data, error } = await supabase
@@ -130,6 +136,52 @@ export default function AdminPage() {
     setSavingOrder(false);
   }
 
+  function startEdit(photo: Photo) {
+    setEditingId(photo.id);
+    setEditTitle(photo.title || "");
+    setEditLocation(photo.location || "");
+    setEditDate(photo.taken_at || "");
+    setEditError("");
+  }
+
+  async function saveEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingId) return;
+
+    setSavingEdit(true);
+    setEditError("");
+
+    const changes = {
+      title: editTitle.trim() || null,
+      location: editLocation.trim() || null,
+      taken_at: editDate || null,
+    };
+
+    // .select() returns the updated rows, which proves the change was saved
+    const { data, error } = await supabase
+      .from("photos")
+      .update(changes)
+      .eq("id", editingId)
+      .select("id");
+
+    setSavingEdit(false);
+
+    if (error || !data || data.length === 0) {
+      setEditError(
+        "Not saved: " + (error?.message || "no photo was updated (permissions).")
+      );
+      return;
+    }
+
+    // Update the list without reloading it, to keep an unsaved photo order
+    setPhotos((current) =>
+      current.map((photo) =>
+        photo.id === editingId ? { ...photo, ...changes } : photo
+      )
+    );
+    setEditingId(null);
+  }
+
   async function handleUpload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -222,6 +274,15 @@ export default function AdminPage() {
     letterSpacing: "1px",
   };
 
+  const smallButtonStyle: React.CSSProperties = {
+    background: "transparent",
+    color: "#EAE8E3",
+    border: "1px solid #444",
+    padding: "9px 14px",
+    cursor: "pointer",
+    fontSize: "13px",
+  };
+
   return (
     <main
       style={{
@@ -306,19 +367,20 @@ export default function AdminPage() {
                 {photos.map((photo, index) => (
                   <div
                     key={photo.id}
-                    draggable
+                    draggable={editingId !== photo.id}
                     onDragStart={() => handleDragStart(index)}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => handleDrop(index)}
                     onDragEnd={() => setDraggedIndex(null)}
                     style={{
                       display: "flex",
+                      flexWrap: "wrap",
                       alignItems: "center",
                       gap: "16px",
                       padding: "12px",
                       background: "#1C1C1C",
                       border: "1px solid #333",
-                      cursor: "grab",
+                      cursor: editingId === photo.id ? "default" : "grab",
                       opacity: draggedIndex === index ? 0.4 : 1,
                     }}
                   >
@@ -346,11 +408,94 @@ export default function AdminPage() {
                       </p>
                       <p style={{ fontSize: "12px", color: "#888" }}>
                         {photo.location || "No location"}
+                        {photo.taken_at ? ` · ${photo.taken_at}` : ""}
                       </p>
                       <p style={{ fontSize: "11px", color: photo.is_published ? "#9cba9c" : "#b9a17c", marginTop: "6px" }}>
                         {photo.is_published ? "Published" : "Unpublished"}
                       </p>
                     </div>
+
+                    {editingId !== photo.id && (
+                      <button
+                        type="button"
+                        onClick={() => startEdit(photo)}
+                        disabled={editingId !== null}
+                        style={{
+                          ...smallButtonStyle,
+                          opacity: editingId !== null ? 0.4 : 1,
+                        }}
+                      >
+                        Edit
+                      </button>
+                    )}
+
+                    {editingId === photo.id && (
+                      <form
+                        onSubmit={saveEdit}
+                        style={{
+                          flexBasis: "100%",
+                          paddingTop: "16px",
+                          borderTop: "1px solid #333",
+                        }}
+                      >
+                        <label htmlFor="edit-title">Title</label>
+                        <input
+                          id="edit-title"
+                          type="text"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          autoFocus
+                          style={inputStyle}
+                        />
+
+                        <label htmlFor="edit-location">Location</label>
+                        <input
+                          id="edit-location"
+                          type="text"
+                          value={editLocation}
+                          onChange={(e) => setEditLocation(e.target.value)}
+                          placeholder="e.g. Darjeeling, India"
+                          style={inputStyle}
+                        />
+
+                        <label htmlFor="edit-date">Date taken</label>
+                        <input
+                          id="edit-date"
+                          type="date"
+                          value={editDate}
+                          onChange={(e) => setEditDate(e.target.value)}
+                          style={inputStyle}
+                        />
+
+                        {editError && (
+                          <p style={{ color: "#d9a08b", fontSize: "13px", marginBottom: "16px" }}>
+                            {editError}
+                          </p>
+                        )}
+
+                        <div style={{ display: "flex", gap: "10px" }}>
+                          <button
+                            type="submit"
+                            disabled={savingEdit}
+                            style={{
+                              ...smallButtonStyle,
+                              background: "#EAE8E3",
+                              color: "#101010",
+                            }}
+                          >
+                            {savingEdit ? "Saving..." : "Save"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            disabled={savingEdit}
+                            style={smallButtonStyle}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </div>
                 ))}
               </div>
