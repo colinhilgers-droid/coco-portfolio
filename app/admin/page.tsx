@@ -40,6 +40,10 @@ export default function AdminPage() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState("");
 
+  // Id of the photo being published, hidden or deleted
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [listMessage, setListMessage] = useState("");
+
   const [protecting, setProtecting] = useState(false);
   const [protectMessage, setProtectMessage] = useState("");
 
@@ -184,6 +188,80 @@ export default function AdminPage() {
       )
     );
     setEditingId(null);
+  }
+
+  // Show or hide a photo on the public site, without deleting it
+  async function togglePublished(photo: Photo) {
+    setBusyId(photo.id);
+    setListMessage("");
+    const isPublished = !photo.is_published;
+
+    const { data, error } = await supabase
+      .from("photos")
+      .update({ is_published: isPublished })
+      .eq("id", photo.id)
+      .select("id");
+
+    setBusyId(null);
+
+    if (error || !data || data.length === 0) {
+      setListMessage(
+        `"${photo.title || "Untitled"}" was not changed: ` +
+          (error?.message || "no photo was updated (permissions).")
+      );
+      return;
+    }
+
+    setPhotos((current) =>
+      current.map((item) =>
+        item.id === photo.id ? { ...item, is_published: isPublished } : item
+      )
+    );
+  }
+
+  // Delete a photo from the list, then its files from the storage
+  async function deletePhoto(photo: Photo) {
+    const name = photo.title || "Untitled";
+    const confirmed = window.confirm(
+      `Permanently delete "${name}"?\n\nThis cannot be undone. ` +
+        "To hide the photo without deleting it, use Unpublish."
+    );
+    if (!confirmed) return;
+
+    setBusyId(photo.id);
+    setListMessage("");
+
+    const { data, error } = await supabase
+      .from("photos")
+      .delete()
+      .eq("id", photo.id)
+      .select("id");
+
+    if (error || !data || data.length === 0) {
+      setBusyId(null);
+      setListMessage(
+        `"${name}" was not deleted: ` +
+          (error?.message || "no photo was removed (permissions).")
+      );
+      return;
+    }
+
+    setPhotos((current) => current.filter((item) => item.id !== photo.id));
+
+    // Older photos have one file, protected photos have two
+    const paths = Array.from(
+      new Set([photo.storage_path, smallPath(photo.storage_path)])
+    );
+    const { data: removed, error: removeError } = await supabase.storage
+      .from("portfolio")
+      .remove(paths);
+
+    setBusyId(null);
+    setListMessage(
+      removeError || !removed || removed.length < paths.length
+        ? `"${name}" was removed from the site, but check these files in Supabase Storage:\n${paths.join("\n")}`
+        : `"${name}" was deleted.`
+    );
   }
 
   function errorText(error: unknown) {
@@ -369,6 +447,10 @@ export default function AdminPage() {
     letterSpacing: "1px",
   };
 
+  // Avoid two changes at the same time
+  const rowLocked =
+    editingId !== null || busyId !== null || protecting || savingOrder || loading;
+
   const smallButtonStyle: React.CSSProperties = {
     background: "transparent",
     color: "#EAE8E3",
@@ -505,6 +587,27 @@ export default function AdminPage() {
                 The first photo will appear first on your portfolio.
               </p>
 
+              {listMessage && (
+                <pre
+                  role="status"
+                  style={{
+                    position: "sticky",
+                    top: "12px",
+                    zIndex: 10,
+                    padding: "14px",
+                    background: "#1C1C1C",
+                    border: "1px solid #6b5f49",
+                    marginBottom: "18px",
+                    color: "#d9c39a",
+                    whiteSpace: "pre-wrap",
+                    overflowWrap: "anywhere",
+                    fontSize: "13px",
+                  }}
+                >
+                  {listMessage}
+                </pre>
+              )}
+
               <div style={{ display: "grid", gap: "12px" }}>
                 {photos.map((photo, index) => (
                   <div
@@ -544,7 +647,7 @@ export default function AdminPage() {
                       }}
                     />
 
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ flex: "1 1 160px", minWidth: 0 }}>
                       <p style={{ fontSize: "14px", marginBottom: "7px", overflowWrap: "anywhere" }}>
                         {photo.title || "Untitled"}
                       </p>
@@ -558,17 +661,37 @@ export default function AdminPage() {
                     </div>
 
                     {editingId !== photo.id && (
-                      <button
-                        type="button"
-                        onClick={() => startEdit(photo)}
-                        disabled={editingId !== null}
-                        style={{
-                          ...smallButtonStyle,
-                          opacity: editingId !== null ? 0.4 : 1,
-                        }}
-                      >
-                        Edit
-                      </button>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                        <button
+                          type="button"
+                          onClick={() => startEdit(photo)}
+                          disabled={rowLocked}
+                          style={{ ...smallButtonStyle, opacity: rowLocked ? 0.4 : 1 }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => togglePublished(photo)}
+                          disabled={rowLocked}
+                          style={{ ...smallButtonStyle, opacity: rowLocked ? 0.4 : 1 }}
+                        >
+                          {photo.is_published ? "Unpublish" : "Publish"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deletePhoto(photo)}
+                          disabled={rowLocked}
+                          style={{
+                            ...smallButtonStyle,
+                            color: "#d9a08b",
+                            borderColor: "#6b4438",
+                            opacity: rowLocked ? 0.4 : 1,
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     )}
 
                     {editingId === photo.id && (
