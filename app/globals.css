@@ -139,21 +139,30 @@ footer > a:last-child {
   border-bottom: 1px solid #292929;
 }
 
+/* Rows of equal height: each photo keeps its own proportions */
 .photo-grid {
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  column-gap: 9%;
-  row-gap: 110px;
-  align-items: start;
+  --row-height: clamp(260px, 32vw, 520px);
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 26px;
+}
+
+/* Keeps the last row from being stretched */
+.photo-grid::after {
+  content: "";
+  flex: 1000 0 0;
 }
 
 .photo-grid article {
   min-width: 0;
+  flex: var(--ratio) 1 calc(var(--ratio) * var(--row-height));
 }
 
 .photo-grid article img {
   display: block;
   width: 100%;
+  aspect-ratio: var(--ratio);
   object-fit: cover;
   filter: saturate(0.82);
   transition:
@@ -166,18 +175,6 @@ footer > a:last-child {
   transform: scale(1.015);
 }
 
-.photo-large img {
-  aspect-ratio: 4 / 5;
-}
-
-.photo-small {
-  margin-top: 190px;
-}
-
-.photo-small img {
-  aspect-ratio: 4 / 5;
-}
-
 .photo-caption {
   display: flex;
   justify-content: space-between;
@@ -187,6 +184,7 @@ footer > a:last-child {
 }
 
 .photo-caption h2 {
+  overflow-wrap: anywhere;
   font-size: 13px;
   color: var(--foreground);
   font-weight: 400;
@@ -269,12 +267,11 @@ footer {
   }
 
   .photo-grid {
-    grid-template-columns: 1fr;
-    row-gap: 55px;
+    row-gap: 32px;
   }
 
-  .photo-small {
-    margin-top: 0;
+  .photo-grid article {
+    flex: 1 1 100%;
   }
 
   .about {
