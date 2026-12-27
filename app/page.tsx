@@ -57,7 +57,7 @@ export default async function Home() {
         <div className="hero-text">
           <div>
             <p className="eyebrow">PHOTOGRAPHY / PEOPLE / MOMENTS</p>
-            <h1>Human <em>moments.</em></h1>
+            <h1 lang="fr">Instants <em>volés.</em></h1>
           </div>
           <a href="#portfolio">DISCOVER THE WORK ↓</a>
         </div>
