@@ -7,10 +7,11 @@ const description =
   "A personal photography portfolio exploring people, light and human moments.";
 
 // Main address of the site, given by Vercel (it follows a custom domain)
-const address = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const address =
+  process.env.VERCEL_PROJECT_PRODUCTION_URL || "coco-portfolio-ten.vercel.app";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(address ? `https://${address}` : "http://localhost:3000"),
+  metadataBase: new URL(`https://${address}`),
   title,
   description,
   // Preview when the link is shared; the picture is app/opengraph-image.jpg
