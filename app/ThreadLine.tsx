@@ -117,6 +117,64 @@ function circle(box: Box, padX: number, padY: number, from: number, to: number):
   });
 }
 
+// The word "Coco", written without lifting the pen.
+// One unit is the height of a small letter; (0, 0) is on the writing line, at the C.
+type Pair = [number, number];
+
+function arc(cx: number, cy: number, rx: number, ry: number, from: number, to: number, steps: number) {
+  return Array.from({ length: steps + 1 }, (_, i): Pair => {
+    const angle = ((from + ((to - from) * i) / steps) * Math.PI) / 180;
+    return [cx + rx * Math.cos(angle), cy + ry * Math.sin(angle)];
+  });
+}
+
+const capitalC = (from: number, steps: number) => arc(0.35, -0.85, 0.74, 0.88, from, 72, steps);
+const smallO = (x: number) => arc(x, -0.5, 0.44, 0.5, 190, 625, 11);
+
+const LETTERS: Pair[] = [
+  [1.12, -0.24],
+  ...smallO(1.88),
+  [2.62, -0.93],
+  // Small c, with a tiny hook at the top
+  [3.57, -0.925],
+  [3.75, -0.95],
+  [3.66, -1.03],
+  ...arc(3.3, -0.5, 0.46, 0.52, 262, 75, 5),
+  [3.93, -0.22],
+  ...smallO(4.66),
+  [5.5, -0.76],
+];
+
+// Top of the page: the line starts with the C
+const COCO = [...capitalC(318, 10), ...LETTERS];
+
+// Bottom of the page: the line arrives from the left, signs, and draws a heart
+const SIGNATURE: Pair[] = [
+  [-0.34, -0.88],
+  [0.26, -1.27],
+  [0.76, -1.37],
+  [0.98, -1.58],
+  [0.7, -1.75],
+  ...capitalC(255, 7),
+  ...LETTERS,
+  [6.05, -0.33],
+  [7.1, 0.1],
+  [8.05, -0.75],
+  [8.3, -1.45],
+  [7.9, -1.76],
+  [7.42, -1.5],
+  [7.24, -1.22],
+  [7.1, -1.42],
+  [6.62, -1.76],
+  [6.16, -1.42],
+  [6.42, -0.72],
+  [7.1, 0.02],
+  [7.95, 0.46],
+];
+
+const write = (word: Pair[], x: number, y: number, unit: number): Point[] =>
+  word.map(([a, b]) => ({ x: x + a * unit, y: y + b * unit }));
+
 export default function ThreadLine() {
   const topRef = useRef<SVGSVGElement>(null);
   const restRef = useRef<SVGGElement>(null);
@@ -153,12 +211,13 @@ export default function ThreadLine() {
 
     const draw = () => {
       const logo = find(".logo");
+      const logoName = find(".logo-name");
       const links = all(".nav-links a");
       const hero = find(".hero");
       const title = find(".hero h1");
       const intro = find(".hero-intro");
       const discover = find(".hero-text a");
-      if (!logo || !links.length || !hero || !title || !intro || !discover) return;
+      if (!logo || !logoName || !links.length || !hero || !title || !intro || !discover) return;
 
       const origin = page.getBoundingClientRect();
       const width = origin.width;
@@ -188,8 +247,7 @@ export default function ThreadLine() {
       const y = logoBox.cy;
       const points: Point[] = [];
 
-      // 1. Around the logo and the menu
-      const start = { x: margin - (isPhone ? 14 : 36), y };
+      // 1. Write the name, then wave around the menu and come back under the logo
       const afterLogo = { x: logoBox.right + (isPhone ? 24 : 58), y };
       const beforeMenu = { x: linkBoxes[0].left - (isPhone ? 24 : 36), y };
       // Too little room for a wave between the logo and the menu: cross once, halfway
@@ -206,14 +264,18 @@ export default function ThreadLine() {
                 : { x: (link.right + linkBoxes[i + 1].left) / 2, y },
             height: 27,
           }));
+      const nameBox = box(logoName);
+      const nameUnit = (nameBox.right - nameBox.left) / 5.5;
       points.push(
-        ...braid(start, [
-          { end: afterLogo, height: isPhone ? 23 : 35 },
+        ...write(COCO, nameBox.left + nameUnit * 0.39, y + nameUnit * 0.72, nameUnit),
+        ...braid(afterLogo, [
           ...(tight
             ? []
             : between(afterLogo, beforeMenu, isPhone ? 130 : 290, isPhone ? 14 : 34)),
           ...menu,
-        ])
+        ]),
+        ...(tight ? [{ x: nameBox.right - 8, y: y + 17 }] : []),
+        { x: (margin + afterLogo.x) / 2, y: y + (isPhone ? 27 : 37) }
       );
 
       // 2. Under the title, then around "Discover the work"
@@ -256,6 +318,7 @@ export default function ThreadLine() {
       const heading = find(".section-heading");
       const grid = find(".photo-grid.is-placed");
       const footerLink = find("footer a");
+      const signature = find(".signature");
       const about = find(".about");
       if (heading && grid) {
         const headingBox = box(heading);
@@ -439,27 +502,49 @@ export default function ThreadLine() {
           }
         });
 
-        // 4. Down to the contact link
-        if (about && footerLink) {
+        // 4. Sign with a heart, then down to the contact link
+        if (about && signature && footerLink) {
           const aboutBox = box(about);
+          const signBox = box(signature);
           const linkBox = box(footerLink);
           if (goRight) {
             const turnY = aboutBox.top - (isPhone ? 22 : 40);
             points.push(...swing(true, previousY, turnY, inside, inside));
             previousY = turnY;
+            enter = inside;
           }
+          const unit = (signBox.bottom - signBox.top) / 2.3;
+          const signX = signBox.left + unit * (isPhone ? 0.75 : 1);
+          const signY = signBox.top + unit * 1.95;
+          points.push(
+            ...swing(false, previousY, signY - unit * 0.52, enter, signX - unit * 0.98 - edge),
+            ...write(SIGNATURE, signX, signY, unit)
+          );
+
+          // In the free space on the right of the text
+          const side = width - (width - signBox.right) * (isPhone ? 0.33 : 0.44);
+          points.push(
+            // Wide screens: stay above the text until its right edge
+            ...(signBox.right - signX > unit * 9.2
+              ? [{ x: signBox.right, y: signBox.bottom + 16 }]
+              : []),
+            { x: side - unit * 0.42, y: signY + unit * 0.92 },
+            { x: side, y: signY + unit * 1.9 },
+            { x: side, y: (signY + unit * 1.9 + aboutBox.bottom) / 2 }
+          );
           if (linkBox.left < width * 0.4) {
-            // Phones: the link is on the left, go straight down to it
-            const ring = ((linkBox.bottom - linkBox.top) / 2 + 12) * 0.95;
+            // Phones: the link is on the left, arrive under it
             points.push(
-              ...swing(false, previousY, linkBox.cy + ring, enter, -4),
-              ...circle(linkBox, 15, 12, 108, 108 - 345)
+              { x: side, y: linkBox.top - 90 },
+              { x: side - 9, y: linkBox.top - 34 },
+              { x: side - 42, y: linkBox.cy + 6 },
+              { x: width * 0.68, y: linkBox.bottom + 11 },
+              ...circle(linkBox, 15, 12, 62, 62 + 345)
             );
           } else {
             points.push(
-              ...swing(false, previousY, aboutBox.bottom - 50, enter, edge * 0.9),
-              { x: width * 0.55, y: aboutBox.bottom - 78 },
-              ...circle(linkBox, 26, 18, 275, 275 + 345)
+              { x: side, y: linkBox.top - 50 },
+              ...circle(linkBox, 26, 18, 38, 38 + 345)
             );
           }
         }

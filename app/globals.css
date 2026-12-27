@@ -49,8 +49,18 @@ a {
   letter-spacing: -1.5px;
 }
 
-.logo-name span {
-  color: var(--accent);
+/* Empty spaces where the line writes "Coco" */
+.logo-name,
+.signature {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-indent: 200%;
+}
+
+.logo-name {
+  width: 106px;
+  height: 36px;
 }
 
 .logo-head {
@@ -134,8 +144,7 @@ footer > a:last-child {
   letter-spacing: -0.05em;
 }
 
-.hero h1 em,
-.about h2 em {
+.hero h1 em {
   font-family: 'Playfair Display', serif;
   font-weight: 400;
 }
@@ -338,12 +347,11 @@ footer > a:last-child {
   border-top: 1px solid #292929;
 }
 
-.about h2 {
-  font-size: clamp(55px, 8vw, 105px);
-  line-height: 1.05;
-  font-weight: 400;
+.signature {
+  width: 100%;
+  aspect-ratio: 9.6 / 2.3;
+  max-height: 380px;
   margin: 40px 0;
-  letter-spacing: -4px;
 }
 
 .about-text {
@@ -383,6 +391,11 @@ footer {
     font-size: 22px;
   }
 
+  .logo-name {
+    width: 70px;
+    height: 26px;
+  }
+
   .logo-head {
     width: 46px;
     height: 46px;
@@ -419,14 +432,29 @@ footer {
     padding: 110px 7%;
   }
 
-  .about h2 {
-    font-size: 58px;
-    letter-spacing: -2px;
-  }
-
   footer {
     gap: 20px;
     flex-wrap: wrap;
+  }
+}
+
+/* Very small phones: keep room between the name and the menu */
+@media (max-width: 380px) {
+  .logo {
+    gap: 6px;
+  }
+
+  .logo-head {
+    width: 38px;
+    height: 38px;
+  }
+
+  .logo-name {
+    width: 62px;
+  }
+
+  .nav-links {
+    gap: 11px;
   }
 }
 

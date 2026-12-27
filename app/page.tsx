@@ -46,7 +46,8 @@ export default async function Home() {
             <source srcSet="/logo-head-still.webp" media="(prefers-reduced-motion: reduce)" />
             <img className="logo-head" src="/logo-head.webp" alt="" width={192} height={192} />
           </picture>
-          <span className="logo-name">COCO<span>.</span></span>
+          {/* The name is written by the line (ThreadLine.tsx); this text is for screen readers */}
+          <span className="logo-name">COCO.</span>
         </a>
         <div className="nav-links">
           <a href="#portfolio">Portfolio</a>
@@ -99,7 +100,8 @@ export default async function Home() {
 
       <section className="about" id="about">
         <p className="eyebrow">ABOUT ME</p>
-        <h2>Photography is<br />about <em>people.</em></h2>
+        {/* Space for the signature and the heart, drawn by ThreadLine.tsx */}
+        <h2 className="signature">Coco</h2>
         <p className="about-text">
           Photography isn&apos;t my job. It&apos;s what I do with my free time, and
           maybe that&apos;s why I enjoy it so much: nobody is waiting for these
