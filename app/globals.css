@@ -170,6 +170,11 @@ footer > a:last-child {
   pointer-events: none;
 }
 
+.thread-rest path {
+  visibility: hidden;
+  stroke-linecap: round;
+}
+
 .thread-line path {
   fill: none;
   stroke: #9b9893;
@@ -177,15 +182,14 @@ footer > a:last-child {
   stroke-linejoin: round;
 }
 
-/* The top draws itself, then the rest appears */
+/* The top draws itself; ThreadLine.tsx then draws the rest while scrolling */
 .thread-top {
   stroke-dasharray: 1;
   animation: draw-thread 5s ease-in-out both;
 }
 
 .thread-rest {
-  transition: opacity 0.5s ease;
-  animation: show-thread 1s ease 4.4s backwards;
+  transition: opacity 0.3s ease;
 }
 
 .page:has(.photo-mix.is-mixing) .thread-rest {
@@ -198,12 +202,6 @@ footer > a:last-child {
   }
   to {
     stroke-dashoffset: 0;
-  }
-}
-
-@keyframes show-thread {
-  from {
-    opacity: 0;
   }
 }
 

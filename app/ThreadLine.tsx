@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 type Point = { x: number; y: number };
 type Box = { left: number; right: number; top: number; bottom: number; cx: number; cy: number };
 // One loop of the braid: where it ends, and how far the line moves away
 type Lobe = { end: Point; height: number };
 
+// One piece of the curve, with points measured along it
+type Segment = { d: string; samples: Point[]; length: number };
+// The line is cut into pieces: only the piece being drawn has to be repainted
+type Piece = { d: string; length: number };
+
+const SEGMENTS_PER_PIECE = 24;
 const n = (value: number) => value.toFixed(1);
 
 // Smoothest curve through all the points (natural cubic spline): direction and
 // curvature never jump, so the line has no visible angle.
-function smoothCurve(points: Point[]): string[] {
+function smoothCurve(points: Point[]): Segment[] {
   const count = points.length;
   if (count < 3) return [];
 
@@ -48,7 +54,20 @@ function smoothCurve(points: Point[]): string[] {
     };
     const [x1, x2] = controls(xs, mx);
     const [y1, y2] = controls(ys, my);
-    return `C${n(x1)} ${n(y1)} ${n(x2)} ${n(y2)} ${n(xs[i + 1])} ${n(ys[i + 1])}`;
+    const samples = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => {
+      const t = k / 8;
+      const u = 1 - t;
+      const at = (a: number, b: number, c: number, e: number) =>
+        u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * e;
+      return { x: at(xs[i], x1, x2, xs[i + 1]), y: at(ys[i], y1, y2, ys[i + 1]) };
+    });
+    return {
+      d: `C${n(x1)} ${n(y1)} ${n(x2)} ${n(y2)} ${n(xs[i + 1])} ${n(ys[i + 1])}`,
+      samples,
+      length: samples
+        .slice(1)
+        .reduce((sum, q, k) => sum + Math.hypot(q.x - samples[k].x, q.y - samples[k].y), 0),
+    };
   });
 }
 
@@ -100,11 +119,33 @@ function circle(box: Box, padX: number, padY: number, from: number, to: number):
 
 export default function ThreadLine() {
   const topRef = useRef<SVGSVGElement>(null);
-  const [line, setLine] = useState({ top: "", rest: "", width: 0, split: 0, height: 0 });
+  const restRef = useRef<SVGGElement>(null);
+  const [line, setLine] = useState({
+    top: "",
+    pieces: [] as Piece[],
+    width: 0,
+    split: 0,
+    height: 0,
+  });
+
+  // Moment when the top of the line is completely drawn (5 s animation in the CSS)
+  const topDoneAt = useRef(0);
+
+  // Position of the "pen" on the second part of the line
+  const pen = useRef({
+    drawn: 0,
+    total: 0,
+    width: 0,
+    restart: true,
+    // For each point of the line: distance from the start, lowest height so far
+    distances: [] as number[],
+    heights: [] as number[],
+  });
 
   useEffect(() => {
     const page = topRef.current?.parentElement;
     if (!page) return;
+    topDoneAt.current = performance.now() + 4700;
 
     const find = (selector: string) => page.querySelector<HTMLElement>(selector);
     const all = (selector: string) =>
@@ -419,18 +460,40 @@ export default function ThreadLine() {
         }
       }
 
-      const curves = smoothCurve(points);
-      const from = points[splitIndex];
-      const next = {
-        top: `M${n(points[0].x)} ${n(points[0].y)} ${curves.slice(0, splitIndex).join(" ")}`,
-        rest: `M${n(from.x)} ${n(from.y)} ${curves.slice(splitIndex).join(" ")}`,
+      const segments = smoothCurve(points);
+      const rest = segments.slice(splitIndex);
+
+      const pieces: Piece[] = [];
+      const distances: number[] = [];
+      const heights: number[] = [];
+      let distance = 0;
+      let lowest = 0;
+      for (let i = 0; i < rest.length; i += SEGMENTS_PER_PIECE) {
+        const part = rest.slice(i, i + SEGMENTS_PER_PIECE);
+        const from = part[0].samples[0];
+        pieces.push({
+          d: `M${n(from.x)} ${n(from.y)} ${part.map((segment) => segment.d).join(" ")}`,
+          length: part.reduce((sum, segment) => sum + segment.length, 0),
+        });
+      }
+      rest.forEach((segment) => {
+        distance += segment.length;
+        lowest = Math.max(lowest, ...segment.samples.map((q) => q.y));
+        distances.push(distance);
+        heights.push(lowest);
+      });
+      Object.assign(pen.current, { distances, heights, total: distance });
+
+      setLine({
+        top: `M${n(points[0].x)} ${n(points[0].y)} ${segments
+          .slice(0, splitIndex)
+          .map((segment) => segment.d)
+          .join(" ")}`,
+        pieces,
         width,
         split: Math.ceil(heroBottom),
         height: Math.floor(origin.height),
-      };
-      setLine((current) =>
-        current.top === next.top && current.rest === next.rest ? current : next
-      );
+      });
     };
 
     // Draw again when the window changes, or when the photos move (shuffle)
@@ -446,7 +509,13 @@ export default function ThreadLine() {
     all(".logo, .nav-links a, .hero h1, .hero-intro, .hero-text a").forEach((element) =>
       resizes.observe(element)
     );
-    const moves = new MutationObserver(schedule);
+    const moves = new MutationObserver((changes) => {
+      // New order of the photos: start drawing again from the shuffle button
+      if (changes.some((change) => change.type === "childList")) {
+        pen.current.restart = true;
+      }
+      schedule();
+    });
     const gallery = find(".photo-grid");
     if (gallery) {
       moves.observe(gallery, {
@@ -463,6 +532,92 @@ export default function ThreadLine() {
       moves.disconnect();
     };
   }, []);
+
+  // The pen follows the reader: it draws down to the bottom of the screen
+  useLayoutEffect(() => {
+    const group = restRef.current;
+    const page = topRef.current?.parentElement;
+    if (!group || !page || line.pieces.length === 0) return;
+
+    const state = pen.current;
+    const paths = Array.from(group.querySelectorAll("path"));
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const show = () => {
+      let before = 0;
+      line.pieces.forEach((piece, i) => {
+        const visible = Math.min(piece.length, Math.max(0, state.drawn - before));
+        const style = paths[i].style;
+        style.visibility = visible > 0 ? "visible" : "hidden";
+        style.strokeDasharray =
+          visible >= piece.length ? "none" : `${visible} ${piece.length + 20}`;
+        before += piece.length;
+      });
+    };
+
+    const target = () => {
+      const bottom = window.innerHeight - page.getBoundingClientRect().top;
+      if (still || bottom > page.offsetHeight - 60) return state.total;
+      const limit = bottom - window.innerHeight * 0.14;
+      let low = 0;
+      let high = state.heights.length;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (state.heights[middle] <= limit) low = middle + 1;
+        else high = middle;
+      }
+      return low === 0 ? 0 : state.distances[low - 1];
+    };
+
+    if (state.restart) {
+      state.drawn = 0;
+      state.restart = false;
+    } else if (state.width !== line.width) {
+      // The window was resized: show the line directly, without drawing it again
+      state.drawn = target();
+    } else {
+      // Small adjustment of the page: the pen goes on from where it was
+      state.drawn = Math.min(state.drawn, state.total);
+    }
+    state.width = line.width;
+    show();
+
+    let frame = 0;
+    let last = 0;
+    const step = (now: number) => {
+      const seconds = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+      last = now;
+      const left = target() - state.drawn;
+      if (left <= 0) {
+        frame = 0;
+        last = 0;
+        return;
+      }
+      const speed = still ? Infinity : Math.max(1000, left * 1.2);
+      state.drawn += Math.min(left, speed * seconds);
+      show();
+      frame = requestAnimationFrame(step);
+    };
+    const follow = () => {
+      // Let the top of the page finish first, unless the reader moves on
+      const topIsDone = performance.now() > topDoneAt.current;
+      if (!frame && (topIsDone || window.scrollY > 60 || still)) {
+        frame = requestAnimationFrame(step);
+      }
+    };
+
+    follow();
+    const wait = window.setTimeout(
+      follow,
+      Math.max(0, topDoneAt.current - performance.now()) + 20
+    );
+    window.addEventListener("scroll", follow, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(wait);
+      window.removeEventListener("scroll", follow);
+    };
+  }, [line]);
 
   return (
     <>
@@ -481,7 +636,11 @@ export default function ThreadLine() {
         height={line.height}
         aria-hidden="true"
       >
-        {line.rest && <path className="thread-rest" d={line.rest} />}
+        <g ref={restRef} className="thread-rest">
+          {line.pieces.map((piece, i) => (
+            <path key={i} d={piece.d} pathLength={piece.length} />
+          ))}
+        </g>
       </svg>
     </>
   );
