@@ -1,7 +1,7 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 
 type Photo = {
   id: string;
@@ -14,6 +14,44 @@ type Photo = {
 
 export default function PhotoGallery({ photos }: { photos: Photo[] }) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [ratios, setRatios] = useState<Record<string, number>>({});
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  // Read the real proportions of each photo as soon as the browser knows them,
+  // so that every photo is displayed in full, without cropping.
+  useEffect(() => {
+    const readRatios = () => {
+      const images = Array.from(
+        gridRef.current?.querySelectorAll<HTMLImageElement>("img[data-id]") ?? []
+      );
+      const found: Record<string, number> = {};
+      let pending = false;
+
+      images.forEach((img) => {
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          found[img.dataset.id!] = img.naturalWidth / img.naturalHeight;
+        } else if (!img.complete) {
+          pending = true;
+        }
+      });
+
+      setRatios((current) =>
+        Object.keys(found).some((id) => current[id] !== found[id])
+          ? { ...current, ...found }
+          : current
+      );
+
+      return pending;
+    };
+
+    if (!readRatios()) return;
+
+    const timer = window.setInterval(() => {
+      if (!readRatios()) window.clearInterval(timer);
+    }, 150);
+
+    return () => window.clearInterval(timer);
+  }, [photos]);
 
   const closePhoto = () => setSelectedIndex(null);
 
@@ -47,11 +85,11 @@ export default function PhotoGallery({ photos }: { photos: Photo[] }) {
 
   return (
     <>
-      <div className="photo-grid">
+      <div className="photo-grid" ref={gridRef}>
         {photos.map((photo, index) => (
           <article
-            className={photo.className}
             key={photo.id}
+            style={{ "--ratio": ratios[photo.id] ?? 0.8 } as CSSProperties}
             onClick={() => setSelectedIndex(index)}
             tabIndex={0}
             role="button"
@@ -64,6 +102,7 @@ export default function PhotoGallery({ photos }: { photos: Photo[] }) {
             }}
           >
             <img
+              data-id={photo.id}
               src={photo.image}
               alt={photo.title || "COCO photography"}
             />
