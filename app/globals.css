@@ -92,6 +92,18 @@ footer a:hover {
   gap: 40px;
 }
 
+/* Square or tall windows: keep the title close to the cover photo */
+@media (max-aspect-ratio: 5 / 4) {
+  .hero {
+    min-height: 0;
+  }
+
+  .hero-text {
+    padding-top: 60px;
+    padding-bottom: 70px;
+  }
+}
+
 .eyebrow,
 .section-heading,
 .hero-text a,
