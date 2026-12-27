@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { ratioFromPath, smallPath } from "../lib/photoFiles";
 import PhotoGallery from "./PhotoGallery";
+import ThreadLine from "./ThreadLine";
 
 // Read the photos from Supabase on every visit, so that a new order,
 // a new photo or a publication change appears without a redeployment.
@@ -37,6 +38,8 @@ export default async function Home() {
 
   return (
     <main>
+      <div className="cover">
+      <ThreadLine />
       <nav className="navigation">
         <a href="#" className="logo">COCO<span>.</span></a>
         <div className="nav-links">
@@ -77,6 +80,7 @@ export default async function Home() {
           <a href="#portfolio">DISCOVER THE WORK ↓</a>
         </div>
       </section>
+      </div>
 
       <section className="portfolio" id="portfolio">
         <PhotoGallery photos={photos} />
