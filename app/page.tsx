@@ -1,12 +1,21 @@
 import { supabase } from "../lib/supabase";
 
 export default async function Home() {
-  const { data: photographs } = await supabase
+  const { data: photographs, error } = await supabase
     .from("photos")
-    .select("id, title, location, taken_at, storage_path, sort_order")
+    .select("id, title, location, taken_at, storage_path, sort_order, created_at")
     .eq("is_published", true)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });
+
+  if (error) {
+    return (
+      <main style={{ padding: "40px", color: "white", background: "#101010", minHeight: "100vh" }}>
+        <h1>Supabase error</h1>
+        <p>{error.message}</p>
+      </main>
+    );
+  }
 
   const photos = (photographs || []).map((photo, index) => ({
     ...photo,
@@ -45,11 +54,14 @@ export default async function Home() {
         <div className="photo-grid">
           {photos.map((photo) => (
             <article className={photo.className} key={photo.id}>
-              <img src={photo.image} alt={photo.title || "COCO photography"} />
+              <img
+                src={photo.image}
+                alt={photo.title || "COCO photography"}
+              />
               <div className="photo-caption">
                 <div>
                   <h2>{photo.title || "Untitled"}</h2>
-                  <span>{photo.location || " "}</span>
+                  <span>{photo.location || ""}</span>
                 </div>
               </div>
             </article>
@@ -58,7 +70,7 @@ export default async function Home() {
 
         {photos.length === 0 && (
           <p className="about-note">
-            New photographs coming soon.
+            No photographs published yet.
           </p>
         )}
       </section>
