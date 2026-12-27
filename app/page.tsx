@@ -1,6 +1,9 @@
-
 import { supabase } from "../lib/supabase";
 import PhotoGallery from "./PhotoGallery";
+
+// Read the photos from Supabase on every visit, so that a new order,
+// a new photo or a publication change appears without a redeployment.
+export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const { data: photographs, error } = await supabase
