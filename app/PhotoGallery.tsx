@@ -7,9 +7,9 @@ type Photo = {
   id: string;
   title: string | null;
   location: string | null;
-  taken_at: string | null;
   image: string;
-  className: string;
+  thumbnail: string;
+  ratio: number | null;
 };
 
 type Block = { items: number[]; stacked: boolean };
@@ -116,15 +116,19 @@ export default function PhotoGallery({ photos: savedPhotos }: { photos: Photo[] 
   const [photos, setPhotos] = useState(savedPhotos);
   const [isMixing, setIsMixing] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [ratios, setRatios] = useState<Record<string, number>>({});
+  const [ratios, setRatios] = useState<Record<string, number>>(() =>
+    Object.fromEntries(
+      savedPhotos.flatMap((photo) => (photo.ratio ? [[photo.id, photo.ratio]] : []))
+    )
+  );
   const gridRef = useRef<HTMLDivElement>(null);
 
-  // Read the real proportions of each photo as soon as the browser knows them,
+  // Older photos only: read the real proportions as soon as the browser knows them,
   // so that every photo is displayed in full, without cropping.
   useEffect(() => {
     const readRatios = () => {
       const images = Array.from(
-        gridRef.current?.querySelectorAll<HTMLImageElement>("img[data-id]") ?? []
+        gridRef.current?.querySelectorAll<HTMLImageElement>("img[data-measure]") ?? []
       );
       const found: Record<string, number> = {};
       let pending = false;
@@ -334,7 +338,9 @@ export default function PhotoGallery({ photos: savedPhotos }: { photos: Photo[] 
           >
             <img
               data-id={photo.id}
-              src={photo.image}
+              data-measure={photo.ratio ? undefined : ""}
+              loading={photo.ratio ? "lazy" : "eager"}
+              src={photo.thumbnail}
               alt={photo.title || "COCO photography"}
             />
             <div className="photo-caption">

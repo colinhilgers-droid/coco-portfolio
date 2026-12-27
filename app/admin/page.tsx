@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { isWebCopy, makeWebCopies, smallPath } from "../../lib/photoFiles";
 
 const ADMIN_ID = "bcc68b48-9c17-464b-b4e4-459124d64398";
 
@@ -39,6 +40,9 @@ export default function AdminPage() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState("");
 
+  const [protecting, setProtecting] = useState(false);
+  const [protectMessage, setProtectMessage] = useState("");
+
   async function loadPhotos() {
     const { data, error } = await supabase
       .from("photos")
@@ -55,7 +59,7 @@ export default function AdminPage() {
       ...photo,
       image: supabase.storage
         .from("portfolio")
-        .getPublicUrl(photo.storage_path).data.publicUrl,
+        .getPublicUrl(smallPath(photo.storage_path)).data.publicUrl,
     }));
 
     setPhotos(formattedPhotos);
@@ -182,6 +186,105 @@ export default function AdminPage() {
     setEditingId(null);
   }
 
+  function errorText(error: unknown) {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  // Create the light copies of a photo, upload them and return the main path.
+  // The original file never leaves the computer.
+  async function uploadWebCopies(file: Blob): Promise<string> {
+    const copies = await makeWebCopies(file);
+    const uploaded: string[] = [];
+
+    for (const copy of copies) {
+      const { error } = await supabase.storage
+        .from("portfolio")
+        .upload(copy.path, copy.blob, {
+          contentType: copy.blob.type,
+          cacheControl: "31536000",
+          upsert: false,
+        });
+
+      if (error) {
+        if (uploaded.length > 0) {
+          await supabase.storage.from("portfolio").remove(uploaded);
+        }
+        throw new Error("STORAGE - " + error.message);
+      }
+      uploaded.push(copy.path);
+    }
+
+    return copies[0].path;
+  }
+
+  // Replace the original files that are already online by light copies.
+  // An original is deleted only once its copy is online and saved.
+  async function protectPhotos() {
+    const originals = photos.filter((photo) => !isWebCopy(photo.storage_path));
+
+    const confirmed = window.confirm(
+      `Replace ${originals.length} original photo(s) with protected copies?\n\n` +
+        "The original files will be permanently deleted from Supabase. " +
+        "Make sure you have them saved somewhere else."
+    );
+    if (!confirmed) return;
+
+    setProtecting(true);
+    let done = 0;
+    const errors: string[] = [];
+
+    for (const photo of originals) {
+      setProtectMessage(
+        `Protecting ${done + errors.length + 1} / ${originals.length}... Keep this page open.`
+      );
+      const name = photo.title || photo.id;
+      const oldPath = photo.storage_path;
+
+      try {
+        const { data: file, error: downloadError } = await supabase.storage
+          .from("portfolio")
+          .download(oldPath);
+        if (downloadError || !file) {
+          throw new Error("download failed, nothing was changed");
+        }
+
+        const newPath = await uploadWebCopies(file);
+
+        const { data: updated, error: updateError } = await supabase
+          .from("photos")
+          .update({ storage_path: newPath })
+          .eq("id", photo.id)
+          .select("id");
+
+        if (updateError || !updated || updated.length === 0) {
+          await supabase.storage
+            .from("portfolio")
+            .remove([newPath, smallPath(newPath)]);
+          throw new Error("not saved, the original was kept");
+        }
+
+        const { data: removed, error: removeError } = await supabase.storage
+          .from("portfolio")
+          .remove([oldPath]);
+        if (removeError || !removed || removed.length === 0) {
+          throw new Error(
+            `copy online, but the original file ${oldPath} could not be deleted`
+          );
+        }
+
+        done++;
+      } catch (error) {
+        errors.push(`${name}: ${errorText(error)}`);
+      }
+    }
+
+    setProtectMessage(
+      `${done} photo(s) protected. ${errors.length} problem(s).\n${errors.join("\n")}`
+    );
+    await loadPhotos();
+    setProtecting(false);
+  }
+
   async function handleUpload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -199,20 +302,12 @@ export default function AdminPage() {
     );
 
     for (const [index, file] of files.entries()) {
-      const extension =
-        file.name.split(".").pop()?.toLowerCase() || "jpg";
+      let path: string;
 
-      const path = `${crypto.randomUUID()}.${extension}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("portfolio")
-        .upload(path, file, {
-          contentType: file.type,
-          upsert: false,
-        });
-
-      if (uploadError) {
-        errors.push(`${file.name}: STORAGE - ${uploadError.message}`);
+      try {
+        path = await uploadWebCopies(file);
+      } catch (error) {
+        errors.push(`${file.name}: ${errorText(error)}`);
         continue;
       }
 
@@ -228,7 +323,7 @@ export default function AdminPage() {
         });
 
       if (insertError) {
-        await supabase.storage.from("portfolio").remove([path]);
+        await supabase.storage.from("portfolio").remove([path, smallPath(path)]);
         errors.push(`${file.name}: DATABASE - ${insertError.message}`);
       } else {
         success++;
@@ -352,6 +447,53 @@ export default function AdminPage() {
                 Log out
               </button>
             </div>
+
+            {(protectMessage ||
+              photos.some((photo) => !isWebCopy(photo.storage_path))) && (
+              <section
+                style={{
+                  marginBottom: "50px",
+                  padding: "20px",
+                  border: "1px solid #6b5f49",
+                }}
+              >
+                <h2 style={{ fontSize: "18px", marginBottom: "10px" }}>
+                  Protect my photos
+                </h2>
+
+                {photos.some((photo) => !isWebCopy(photo.storage_path)) && (
+                  <>
+                    <p style={{ color: "#999", marginBottom: "18px", fontSize: "13px", lineHeight: 1.6 }}>
+                      {photos.filter((photo) => !isWebCopy(photo.storage_path)).length}{" "}
+                      original file(s) can be downloaded by anyone. Replace them with
+                      smaller copies (2000 px) without hidden data. The originals will
+                      be deleted from Supabase.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={protectPhotos}
+                      disabled={protecting || loading || savingOrder || editingId !== null}
+                      style={{ ...buttonStyle, opacity: protecting ? 0.5 : 1 }}
+                    >
+                      {protecting ? "Protecting..." : "Protect my photos"}
+                    </button>
+                  </>
+                )}
+
+                {protectMessage && (
+                  <pre
+                    style={{
+                      marginTop: "16px",
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                      fontSize: "13px",
+                    }}
+                  >
+                    {protectMessage}
+                  </pre>
+                )}
+              </section>
+            )}
 
             <section style={{ marginBottom: "65px" }}>
               <h2 style={{ fontSize: "22px", marginBottom: "10px" }}>
@@ -506,7 +648,7 @@ export default function AdminPage() {
 
               <button
                 onClick={saveOrder}
-                disabled={savingOrder || photos.length === 0}
+                disabled={savingOrder || protecting || photos.length === 0}
                 style={{
                   ...buttonStyle,
                   marginTop: "25px",
@@ -576,7 +718,7 @@ export default function AdminPage() {
 
               <button
                 type="submit"
-                disabled={loading || files.length === 0}
+                disabled={loading || protecting || files.length === 0}
                 style={{
                   ...buttonStyle,
                   opacity: loading || files.length === 0 ? 0.5 : 1,

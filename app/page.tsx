@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { ratioFromPath, smallPath } from "../lib/photoFiles";
 import PhotoGallery from "./PhotoGallery";
 
 // Read the photos from Supabase on every visit, so that a new order,
@@ -22,12 +23,16 @@ export default async function Home() {
     );
   }
 
-  const photos = (photographs || []).map((photo, index) => ({
-    ...photo,
-    image: supabase.storage
-      .from("portfolio")
-      .getPublicUrl(photo.storage_path).data.publicUrl,
-    className: index % 2 === 0 ? "photo-large" : "photo-small",
+  const publicUrl = (path: string) =>
+    supabase.storage.from("portfolio").getPublicUrl(path).data.publicUrl;
+
+  const photos = (photographs || []).map((photo) => ({
+    id: photo.id,
+    title: photo.title,
+    location: photo.location,
+    image: publicUrl(photo.storage_path),
+    thumbnail: publicUrl(smallPath(photo.storage_path)),
+    ratio: ratioFromPath(photo.storage_path),
   }));
 
   return (
@@ -95,7 +100,7 @@ export default async function Home() {
       </section>
 
       <footer id="contact">
-        <p>© COCO. — PHOTOGRAPHY</p>
+        <p>© COCO. — ALL RIGHTS RESERVED</p>
         <a href="mailto:cocofotograph@gmail.com">GET IN TOUCH ↗</a>
       </footer>
     </main>
