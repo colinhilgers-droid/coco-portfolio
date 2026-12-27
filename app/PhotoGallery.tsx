@@ -12,6 +12,90 @@ type Photo = {
   className: string;
 };
 
+type Block = { items: number[]; stacked: boolean };
+type BlockOption = { shape: string; size: number; cost: number };
+
+// "L" = landscape, "P" = portrait or square. The lower the cost, the more often
+// the combination is used. A stacked block is one portrait next to two landscapes.
+const DESKTOP_OPTIONS: BlockOption[] = [
+  { shape: "PLL LPL LLP", size: 3, cost: 0.6 },
+  { shape: "PL LP", size: 2, cost: 0.5 },
+  { shape: "LL", size: 2, cost: 0.8 },
+  { shape: "LLL", size: 3, cost: 1 },
+  { shape: "PPL PLP LPP", size: 3, cost: 3 },
+  { shape: "PPP", size: 3, cost: 3 },
+  { shape: "PP", size: 2, cost: 4 },
+  { shape: "L", size: 1, cost: 4 },
+  { shape: "P", size: 1, cost: 8 },
+];
+
+const MOBILE_OPTIONS: BlockOption[] = [
+  { shape: "L", size: 1, cost: 0 },
+  { shape: "PP", size: 2, cost: 0 },
+  { shape: "P", size: 1, cost: 1 },
+];
+
+const isLandscape = (ratio: number) => ratio > 1.1;
+
+// When two portraits follow each other, bring the next landscape between them,
+// so that each portrait gets a landscape beside it. The rest keeps its order.
+function separatePortraits(ratios: number[]): number[] {
+  const waiting = ratios.map((_, i) => i);
+  const order: number[] = [];
+
+  while (waiting.length > 0) {
+    const last = order[order.length - 1];
+    let next = 0;
+
+    if (last !== undefined && !isLandscape(ratios[last]) && !isLandscape(ratios[waiting[0]])) {
+      const nearby = waiting.slice(0, 4).findIndex((i) => isLandscape(ratios[i]));
+      if (nearby > 0) next = nearby;
+    }
+
+    order.push(...waiting.splice(next, 1));
+  }
+
+  return order;
+}
+
+// Cut the ordered list of photos into the best sequence of blocks
+function composeBlocks(ratios: number[], isMobile: boolean): Block[] {
+  const options = isMobile ? MOBILE_OPTIONS : DESKTOP_OPTIONS;
+  const order = isMobile ? ratios.map((_, i) => i) : separatePortraits(ratios);
+  const kinds = order.map((i) => (isLandscape(ratios[i]) ? "L" : "P")).join("");
+
+  type Plan = { cost: number; blocks: Block[] };
+  // plans[i][k] = best way to place the first i photos, ending with option k
+  const plans: Record<number, Plan>[] = ratios.map(() => ({}));
+  plans.push({});
+  plans[0][-1] = { cost: 0, blocks: [] };
+
+  for (let start = 0; start < ratios.length; start++) {
+    for (const [previous, plan] of Object.entries(plans[start])) {
+      options.forEach((option, k) => {
+        const end = start + option.size;
+        const shape = kinds.slice(start, end);
+        if (end > ratios.length || !option.shape.split(" ").includes(shape)) return;
+
+        // Avoid using the same combination twice in a row
+        const repeated = !isMobile && Number(previous) === k ? 1 : 0;
+        const cost = plan.cost + option.cost + repeated;
+        const current = plans[end][k];
+
+        if (!current || cost < current.cost) {
+          const items = order.slice(start, end);
+          const stacked = !isMobile && option.shape.startsWith("PLL");
+          plans[end][k] = { cost, blocks: [...plan.blocks, { items, stacked }] };
+        }
+      });
+    }
+  }
+
+  const complete = Object.values(plans[ratios.length]);
+  if (complete.length === 0) return [];
+  return complete.reduce((a, b) => (b.cost < a.cost ? b : a)).blocks;
+}
+
 export default function PhotoGallery({ photos }: { photos: Photo[] }) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [ratios, setRatios] = useState<Record<string, number>>({});
@@ -53,47 +137,108 @@ export default function PhotoGallery({ photos }: { photos: Photo[] }) {
     return () => window.clearInterval(timer);
   }, [photos]);
 
-  // Mosaic: place each photo, in order, in the column that is the least filled.
+  // Wait until all proportions are known (3 seconds at most) before showing
+  // the gallery, so that the photos do not move around while loading.
+  const allRatiosKnown = photos.every((photo) => ratios[photo.id]);
+  const [waitedEnough, setWaitedEnough] = useState(false);
+  const isReady = allRatiosKnown || waitedEnough;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWaitedEnough(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Mosaic: at most three photos per row, never cropped, in the chosen order
   useEffect(() => {
     const grid = gridRef.current;
-    if (!grid) return;
+    if (!grid || !isReady) return;
 
-    const items = Array.from(grid.children) as HTMLElement[];
+    const elements = Array.from(grid.children) as HTMLElement[];
+    const values = photos.map((photo) => ratios[photo.id] ?? 0.8);
 
     const placePhotos = () => {
+      const total = grid.clientWidth;
+      const isMobile = total < 600;
       const style = getComputedStyle(grid);
-      const columns = parseInt(style.getPropertyValue("--columns"), 10) || 1;
       const columnGap = parseFloat(style.columnGap) || 0;
       const rowGap = parseFloat(style.rowGap) || 0;
-      const width = (grid.clientWidth - columnGap * (columns - 1)) / columns;
-      const heights = new Array<number>(columns).fill(0);
+
+      const widths = values.map(() => total);
+      const applyWidths = (items: number[]) =>
+        items.forEach((i) => {
+          elements[i].style.width = `${widths[i]}px`;
+        });
+      const place = (i: number, left: number, top: number) => {
+        elements[i].style.left = `${left}px`;
+        elements[i].style.top = `${top}px`;
+      };
+      const heightOf = (i: number) => elements[i].getBoundingClientRect().height;
+      const captionOf = (i: number) => heightOf(i) - widths[i] / values[i];
 
       grid.classList.add("is-placed");
-      items.forEach((item) => {
-        item.style.width = `${width}px`;
+      let top = 0;
+
+      composeBlocks(values, isMobile).forEach(({ items, stacked }) => {
+        if (stacked) {
+          // One portrait next to two landscapes, both sides with the same height
+          const portrait = items.find((i) => !isLandscape(values[i]))!;
+          const [first, second] = items.filter((i) => i !== portrait);
+          const available = total - columnGap;
+          const slope = 1 / values[first] + 1 / values[second];
+          widths[portrait] = widths[first] = widths[second] = available / 2;
+          applyWidths(items);
+
+          // Captions can wrap differently at another width: adjust a few times
+          for (let pass = 0; pass < 3; pass++) {
+            const extra =
+              captionOf(first) + captionOf(second) + rowGap - captionOf(portrait);
+            const side =
+              (available / values[portrait] - extra) / (slope + 1 / values[portrait]);
+            widths[first] = widths[second] = side;
+            widths[portrait] = available - side;
+            applyWidths(items);
+          }
+
+          const portraitFirst = portrait === items[0];
+          const sideLeft = portraitFirst ? widths[portrait] + columnGap : 0;
+          const secondTop = top + heightOf(first) + rowGap;
+          place(portrait, portraitFirst ? 0 : widths[first] + columnGap, top);
+          place(first, sideLeft, top);
+          place(second, sideLeft, secondTop);
+          top = Math.max(top + heightOf(portrait), secondTop + heightOf(second)) + rowGap;
+          return;
+        }
+
+        // Simple row: all photos have the same height
+        const gaps = columnGap * (items.length - 1);
+        const sum = items.reduce((result, i) => result + values[i], 0);
+        const maxHeight = isMobile ? Infinity : total * 0.75;
+        const height = Math.min((total - gaps) / sum, maxHeight);
+        let left = (total - gaps - height * sum) / 2;
+
+        items.forEach((i) => {
+          widths[i] = height * values[i];
+        });
+        applyWidths(items);
+        items.forEach((i) => {
+          place(i, left, top);
+          left += widths[i] + columnGap;
+        });
+        top += Math.max(...items.map(heightOf)) + rowGap;
       });
 
-      const itemHeights = items.map((item) => item.offsetHeight);
-
-      items.forEach((item, index) => {
-        const column = heights.indexOf(Math.min(...heights));
-        item.style.left = `${column * (width + columnGap)}px`;
-        item.style.top = `${heights[column]}px`;
-        heights[column] += itemHeights[index] + rowGap;
-      });
-
-      grid.style.height = `${Math.max(0, Math.max(...heights) - rowGap)}px`;
+      grid.style.height = `${Math.max(0, top - rowGap)}px`;
     };
 
     placePhotos();
 
-    // Place the photos again when the window or a photo changes size
+    // Place the photos again when the window or a caption changes size
     const observer = new ResizeObserver(placePhotos);
     observer.observe(grid);
-    items.forEach((item) => observer.observe(item));
+    elements.forEach((element) => observer.observe(element));
 
     return () => observer.disconnect();
-  }, [photos]);
+  }, [photos, ratios, isReady]);
 
   const closePhoto = () => setSelectedIndex(null);
 

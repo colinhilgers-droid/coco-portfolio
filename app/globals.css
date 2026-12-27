@@ -139,30 +139,21 @@ footer > a:last-child {
   border-bottom: 1px solid #292929;
 }
 
-/* Mosaic: change --columns to get smaller or larger photos */
+/* Mosaic: the positions are calculated in PhotoGallery.tsx */
 .photo-grid {
-  --columns: 4;
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  align-items: start;
   column-gap: 14px;
   row-gap: 26px;
+  opacity: 0;
+  transition: opacity 0.6s ease;
 }
 
-.photo-grid article {
-  min-width: 0;
+.photo-grid.is-placed {
+  opacity: 1;
 }
 
-/* Added by PhotoGallery.tsx once the positions are calculated */
 .photo-grid.is-placed article {
   position: absolute;
-}
-
-@media (max-width: 1100px) {
-  .photo-grid {
-    --columns: 3;
-  }
 }
 
 .photo-grid article img {
@@ -270,10 +261,6 @@ footer {
 
   .section-heading {
     margin-bottom: 35px;
-  }
-
-  .photo-grid {
-    --columns: 2;
   }
 
   .about {
