@@ -96,7 +96,25 @@ function composeBlocks(ratios: number[], isMobile: boolean): Block[] {
   return complete.reduce((a, b) => (b.cost < a.cost ? b : a)).blocks;
 }
 
-export default function PhotoGallery({ photos }: { photos: Photo[] }) {
+// Random order (Fisher-Yates), always different from the current one
+function shuffle(photos: Photo[]): Photo[] {
+  if (photos.length < 2) return photos;
+
+  const mixed = [...photos];
+  do {
+    for (let i = mixed.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [mixed[i], mixed[j]] = [mixed[j], mixed[i]];
+    }
+  } while (mixed.every((photo, i) => photo.id === photos[i].id));
+
+  return mixed;
+}
+
+export default function PhotoGallery({ photos: savedPhotos }: { photos: Photo[] }) {
+  // Starts with the order saved in the admin; the button only changes the display
+  const [photos, setPhotos] = useState(savedPhotos);
+  const [isMixing, setIsMixing] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const gridRef = useRef<HTMLDivElement>(null);
@@ -240,6 +258,16 @@ export default function PhotoGallery({ photos }: { photos: Photo[] }) {
     return () => observer.disconnect();
   }, [photos, ratios, isReady]);
 
+  // Fade the gallery out, mix the photos, then fade it back in
+  const mixPhotos = () => {
+    if (isMixing) return;
+    setIsMixing(true);
+    window.setTimeout(() => {
+      setPhotos((current) => shuffle(current));
+      setIsMixing(false);
+    }, 350);
+  };
+
   const closePhoto = () => setSelectedIndex(null);
 
   const previousPhoto = () => {
@@ -272,6 +300,22 @@ export default function PhotoGallery({ photos }: { photos: Photo[] }) {
 
   return (
     <>
+      <div className="section-heading">
+        <span>SELECTED WORK</span>
+        {photos.length > 1 && (
+          <button
+            type="button"
+            className="shuffle-button"
+            onClick={mixPhotos}
+            aria-label="Shuffle the photos"
+          >
+            SHUFFLE ↻
+          </button>
+        )}
+        <span>{String(photos.length).padStart(2, "0")} PHOTOS</span>
+      </div>
+
+      <div className={isMixing ? "photo-mix is-mixing" : "photo-mix"}>
       <div className="photo-grid" ref={gridRef}>
         {photos.map((photo, index) => (
           <article
@@ -301,6 +345,7 @@ export default function PhotoGallery({ photos }: { photos: Photo[] }) {
             </div>
           </article>
         ))}
+      </div>
       </div>
 
       {selectedIndex !== null && (

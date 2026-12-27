@@ -77,11 +77,6 @@ export default async function Home() {
       </section>
 
       <section className="portfolio" id="portfolio">
-        <div className="section-heading">
-          <span>SELECTED WORK</span>
-          <span>{String(photos.length).padStart(2, "0")} PHOTOS</span>
-        </div>
-
         <PhotoGallery photos={photos} />
 
         {photos.length === 0 && (

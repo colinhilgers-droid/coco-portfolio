@@ -169,6 +169,43 @@ footer > a:last-child {
   border-bottom: 1px solid #292929;
 }
 
+.section-heading {
+  align-items: center;
+}
+
+/* Equal sides keep the shuffle button exactly centered */
+.section-heading > span {
+  flex: 1;
+}
+
+.section-heading > span:last-child {
+  text-align: right;
+}
+
+.shuffle-button {
+  padding: 11px 20px;
+  border: 1px solid #625d54;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: background 0.3s ease, color 0.3s ease;
+}
+
+.shuffle-button:hover {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.photo-mix {
+  transition: opacity 0.35s ease;
+}
+
+.photo-mix.is-mixing {
+  opacity: 0;
+}
+
 /* Mosaic: the positions are calculated in PhotoGallery.tsx */
 .photo-grid {
   position: relative;
