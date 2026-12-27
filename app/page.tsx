@@ -58,6 +58,12 @@ export default async function Home() {
           <div>
             <p className="eyebrow">PHOTOGRAPHY / PEOPLE / MOMENTS</p>
             <h1 lang="fr">Instants <em>volés.</em></h1>
+            <p className="hero-intro">
+              I&apos;m always watching what goes on around me. I don&apos;t like
+              shooting the same scene twenty times: I&apos;d rather take one picture,
+              at the right moment, and live with it. These photos come from
+              experiences here and there, and each moment happened only once.
+            </p>
           </div>
           <a href="#portfolio">DISCOVER THE WORK ↓</a>
         </div>
