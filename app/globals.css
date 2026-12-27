@@ -129,7 +129,10 @@ footer > a:last-child {
 }
 
 .hero-intro {
-  max-width: 620px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 16px 44px;
+  max-width: 940px;
   margin-top: 22px;
   color: #aaa69f;
   font-size: 15px;
@@ -273,6 +276,10 @@ footer {
 
   .hero h1 {
     font-size: clamp(52px, 17vw, 95px);
+  }
+
+  .hero-intro {
+    grid-template-columns: 1fr;
   }
 
   .portfolio {
