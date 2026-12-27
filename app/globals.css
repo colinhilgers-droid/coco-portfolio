@@ -274,6 +274,13 @@ footer > a:last-child {
   letter-spacing: -4px;
 }
 
+.about-text {
+  color: #aaa69f;
+  font-size: clamp(15px, 1.11vw, 20px);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
 .about-note {
   font-size: 13px;
   color: var(--muted);

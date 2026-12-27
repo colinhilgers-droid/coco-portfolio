@@ -84,10 +84,13 @@ export default async function Home() {
       </section>
 
       <section className="about" id="about">
-        <p className="eyebrow">A LITTLE ABOUT THE WORK</p>
+        <p className="eyebrow">ABOUT ME</p>
         <h2>Photography is<br />about <em>people.</em></h2>
-        <p className="about-note">
-          A personal collection of encounters, faces and fleeting moments.
+        <p className="about-text">
+          Photography isn&apos;t my job. It&apos;s what I do with my free time, and
+          maybe that&apos;s why I enjoy it so much: nobody is waiting for these
+          pictures. I carry a Sony a7 III with two lenses, a 24-105mm and a 20mm,
+          and I see what the day brings.
         </p>
       </section>
 
