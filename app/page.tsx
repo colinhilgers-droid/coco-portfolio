@@ -40,7 +40,14 @@ export default async function Home() {
     <main className="page">
       <ThreadLine />
       <nav className="navigation">
-        <a href="#" className="logo">COCO<span>.</span></a>
+        <a href="#" className="logo">
+          {/* Animated head; a still picture for people who asked for less motion */}
+          <picture>
+            <source srcSet="/logo-head-still.webp" media="(prefers-reduced-motion: reduce)" />
+            <img className="logo-head" src="/logo-head.webp" alt="" width={192} height={192} />
+          </picture>
+          <span className="logo-name">COCO<span>.</span></span>
+        </a>
         <div className="nav-links">
           <a href="#portfolio">Portfolio</a>
           <a href="#about">About</a>

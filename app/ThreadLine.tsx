@@ -192,6 +192,9 @@ export default function ThreadLine() {
       const start = { x: margin - (isPhone ? 14 : 36), y };
       const afterLogo = { x: logoBox.right + (isPhone ? 24 : 58), y };
       const beforeMenu = { x: linkBoxes[0].left - (isPhone ? 24 : 36), y };
+      // Too little room for a wave between the logo and the menu: cross once, halfway
+      const tight = beforeMenu.x - afterLogo.x < 60;
+      if (tight) afterLogo.x = (logoBox.right + linkBoxes[0].left) / 2;
       const lastLink = linkBoxes[linkBoxes.length - 1];
       const menuEnd = { x: lastLink.right + (isPhone ? 15 : 34), y };
       const menu: Lobe[] = isPhone
@@ -206,7 +209,9 @@ export default function ThreadLine() {
       points.push(
         ...braid(start, [
           { end: afterLogo, height: isPhone ? 23 : 35 },
-          ...between(afterLogo, beforeMenu, isPhone ? 130 : 290, isPhone ? 14 : 34),
+          ...(tight
+            ? []
+            : between(afterLogo, beforeMenu, isPhone ? 130 : 290, isPhone ? 14 : 34)),
           ...menu,
         ])
       );

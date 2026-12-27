@@ -41,13 +41,22 @@ a {
 }
 
 .logo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   font-size: 25px;
   font-weight: 600;
   letter-spacing: -1.5px;
 }
 
-.logo span {
+.logo-name span {
   color: var(--accent);
+}
+
+.logo-head {
+  display: block;
+  width: 64px;
+  height: 64px;
 }
 
 .nav-links {
@@ -370,7 +379,13 @@ footer {
   }
 
   .logo {
+    gap: 9px;
     font-size: 22px;
+  }
+
+  .logo-head {
+    width: 46px;
+    height: 46px;
   }
 
   .nav-links {
