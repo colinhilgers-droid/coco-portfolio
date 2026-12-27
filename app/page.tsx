@@ -42,25 +42,17 @@ export default async function Home() {
       </nav>
 
       <section className="hero">
-        {/* Cover photo: always shown in full. On phones, its two scenes are stacked. */}
-        <picture>
-          <source
-            media="(max-width: 700px)"
-            srcSet="/cover-mobile.webp"
-            width={1080}
-            height={1474}
-          />
-          <img
-            className="hero-image"
-            src="/cover.webp"
-            srcSet="/cover-1440.webp 1440w, /cover.webp 2576w"
-            sizes="100vw"
-            width={2576}
-            height={860}
-            fetchPriority="high"
-            alt="A boy in orange on a rooftop, first sitting alone, then flying a kite"
-          />
-        </picture>
+        {/* Cover photo: always shown in full, never cropped or split */}
+        <img
+          className="hero-image"
+          src="/cover.webp"
+          srcSet="/cover-1440.webp 1440w, /cover.webp 2576w"
+          sizes="100vw"
+          width={2576}
+          height={860}
+          fetchPriority="high"
+          alt="A boy in orange on a rooftop, first sitting alone, then flying a kite"
+        />
 
         <div className="hero-text">
           <div>
