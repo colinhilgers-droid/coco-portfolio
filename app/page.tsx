@@ -96,7 +96,7 @@ export default async function Home() {
 
       <footer id="contact">
         <p>© COCO. — PHOTOGRAPHY</p>
-        <a href="mailto:hello@coco.photo">GET IN TOUCH ↗</a>
+        <a href="mailto:cocofotograph@gmail.com">GET IN TOUCH ↗</a>
       </footer>
     </main>
   );
