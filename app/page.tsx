@@ -55,10 +55,7 @@ export default async function Home() {
         />
 
         <div className="hero-text">
-          <div>
-            <p className="eyebrow">PHOTOGRAPHY / PEOPLE / MOMENTS</p>
-            <h1 lang="fr">Instants <em>volés.</em></h1>
-          </div>
+          <h1 lang="fr">Instants <em>volés.</em></h1>
           <div className="hero-intro">
             <p>
               I&apos;m always watching what goes on around me. I don&apos;t like
