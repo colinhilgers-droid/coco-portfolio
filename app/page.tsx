@@ -42,10 +42,31 @@ export default async function Home() {
       </nav>
 
       <section className="hero">
-        <p className="eyebrow">PHOTOGRAPHY / PEOPLE / MOMENTS</p>
-        <h1>Human<br /><em>moments.</em></h1>
-        <div className="hero-bottom">
-          <p>Photographs of people, places<br />and the moments in between.</p>
+        {/* Cover photo: always shown in full. On phones, its two scenes are stacked. */}
+        <picture>
+          <source
+            media="(max-width: 700px)"
+            srcSet="/cover-mobile.webp"
+            width={1080}
+            height={1474}
+          />
+          <img
+            className="hero-image"
+            src="/cover.webp"
+            srcSet="/cover-1440.webp 1440w, /cover.webp 2576w"
+            sizes="100vw"
+            width={2576}
+            height={860}
+            fetchPriority="high"
+            alt="A boy in orange on a rooftop, first sitting alone, then flying a kite"
+          />
+        </picture>
+
+        <div className="hero-text">
+          <div>
+            <p className="eyebrow">PHOTOGRAPHY / PEOPLE / MOMENTS</p>
+            <h1>Human <em>moments.</em></h1>
+          </div>
           <a href="#portfolio">DISCOVER THE WORK ↓</a>
         </div>
       </section>

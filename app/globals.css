@@ -72,16 +72,29 @@ footer a:hover {
 /* HERO */
 
 .hero {
-  min-height: 700px;
-  padding: 130px 12% 100px;
+  min-height: calc(100svh - 101px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+}
+
+.hero-image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hero-text {
+  flex: 1;
+  padding: 36px 7% 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 40px;
 }
 
 .eyebrow,
 .section-heading,
-.hero-bottom a,
+.hero-text a,
 footer p,
 footer > a:last-child {
   font-size: 10px;
@@ -90,11 +103,11 @@ footer > a:last-child {
 }
 
 .hero h1 {
-  font-size: clamp(80px, 13vw, 175px);
+  font-size: clamp(56px, min(8.5vw, 15svh), 150px);
   font-weight: 400;
-  line-height: 0.9;
-  letter-spacing: -9px;
-  margin: 45px 0 65px;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  margin-top: 22px;
 }
 
 .hero h1 em,
@@ -103,25 +116,15 @@ footer > a:last-child {
   font-weight: 400;
 }
 
-.hero-bottom {
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-}
-
-.hero-bottom p {
-  color: #aaa69f;
-  font-size: 14px;
-  line-height: 1.9;
-}
-
-.hero-bottom a {
+.hero-text a {
+  flex-shrink: 0;
   padding-bottom: 7px;
+  margin-bottom: 14px;
   border-bottom: 1px solid #625d54;
   transition: color 0.3s ease;
 }
 
-.hero-bottom a:hover {
+.hero-text a:hover {
   color: white;
 }
 
@@ -239,20 +242,17 @@ footer {
   }
 
   .hero {
-    min-height: 570px;
-    padding: 100px 7%;
+    min-height: 0;
+  }
+
+  .hero-text {
+    padding: 40px 6% 60px;
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .hero h1 {
-    font-size: clamp(65px, 15vw, 95px);
-    letter-spacing: -5px;
-    margin: 40px 0 50px;
-  }
-
-  .hero-bottom {
-    gap: 30px;
-    align-items: start;
-    flex-direction: column;
+    font-size: clamp(52px, 17vw, 95px);
   }
 
   .portfolio {
