@@ -53,6 +53,48 @@ export default function PhotoGallery({ photos }: { photos: Photo[] }) {
     return () => window.clearInterval(timer);
   }, [photos]);
 
+  // Mosaic: place each photo, in order, in the column that is the least filled.
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+
+    const items = Array.from(grid.children) as HTMLElement[];
+
+    const placePhotos = () => {
+      const style = getComputedStyle(grid);
+      const columns = parseInt(style.getPropertyValue("--columns"), 10) || 1;
+      const columnGap = parseFloat(style.columnGap) || 0;
+      const rowGap = parseFloat(style.rowGap) || 0;
+      const width = (grid.clientWidth - columnGap * (columns - 1)) / columns;
+      const heights = new Array<number>(columns).fill(0);
+
+      grid.classList.add("is-placed");
+      items.forEach((item) => {
+        item.style.width = `${width}px`;
+      });
+
+      const itemHeights = items.map((item) => item.offsetHeight);
+
+      items.forEach((item, index) => {
+        const column = heights.indexOf(Math.min(...heights));
+        item.style.left = `${column * (width + columnGap)}px`;
+        item.style.top = `${heights[column]}px`;
+        heights[column] += itemHeights[index] + rowGap;
+      });
+
+      grid.style.height = `${Math.max(0, Math.max(...heights) - rowGap)}px`;
+    };
+
+    placePhotos();
+
+    // Place the photos again when the window or a photo changes size
+    const observer = new ResizeObserver(placePhotos);
+    observer.observe(grid);
+    items.forEach((item) => observer.observe(item));
+
+    return () => observer.disconnect();
+  }, [photos]);
+
   const closePhoto = () => setSelectedIndex(null);
 
   const previousPhoto = () => {
