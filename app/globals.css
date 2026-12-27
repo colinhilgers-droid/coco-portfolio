@@ -139,24 +139,30 @@ footer > a:last-child {
   border-bottom: 1px solid #292929;
 }
 
-/* Rows of equal height: each photo keeps its own proportions */
+/* Mosaic: change --columns to get smaller or larger photos */
 .photo-grid {
-  --row-height: clamp(260px, 32vw, 520px);
-  display: flex;
-  flex-wrap: wrap;
+  --columns: 4;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  align-items: start;
   column-gap: 14px;
   row-gap: 26px;
 }
 
-/* Keeps the last row from being stretched */
-.photo-grid::after {
-  content: "";
-  flex: 1000 0 0;
-}
-
 .photo-grid article {
   min-width: 0;
-  flex: var(--ratio) 1 calc(var(--ratio) * var(--row-height));
+}
+
+/* Added by PhotoGallery.tsx once the positions are calculated */
+.photo-grid.is-placed article {
+  position: absolute;
+}
+
+@media (max-width: 1100px) {
+  .photo-grid {
+    --columns: 3;
+  }
 }
 
 .photo-grid article img {
@@ -267,11 +273,7 @@ footer {
   }
 
   .photo-grid {
-    row-gap: 32px;
-  }
-
-  .photo-grid article {
-    flex: 1 1 100%;
+    --columns: 2;
   }
 
   .about {
