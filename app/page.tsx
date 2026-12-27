@@ -37,8 +37,7 @@ export default async function Home() {
   }));
 
   return (
-    <main>
-      <div className="cover">
+    <main className="page">
       <ThreadLine />
       <nav className="navigation">
         <a href="#" className="logo">COCO<span>.</span></a>
@@ -80,7 +79,6 @@ export default async function Home() {
           <a href="#portfolio">DISCOVER THE WORK ↓</a>
         </div>
       </section>
-      </div>
 
       <section className="portfolio" id="portfolio">
         <PhotoGallery photos={photos} />
