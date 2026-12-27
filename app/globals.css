@@ -1,10 +1,11 @@
-
+```css
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap');
 
 :root {
   --background: #101010;
   --foreground: #eae8e3;
   --muted: #85827c;
+  --accent: #a99b83;
 }
 
 * {
@@ -29,6 +30,8 @@ a {
   text-decoration: none;
 }
 
+/* NAVIGATION */
+
 .navigation {
   height: 100px;
   padding: 0 7%;
@@ -45,14 +48,21 @@ a {
 }
 
 .logo span {
-  color: #a99b83;
+  color: var(--accent);
 }
 
 .nav-links {
   display: flex;
-  gap: 38px;
-  font-size: 12px;
+  gap: 42px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
   color: #b7b4ae;
+}
+
+.nav-links a,
+footer a {
+  transition: color 0.3s ease;
 }
 
 .nav-links a:hover,
@@ -60,9 +70,11 @@ footer a:hover {
   color: white;
 }
 
+/* HERO */
+
 .hero {
-  min-height: 660px;
-  padding: 130px 12% 90px;
+  min-height: 700px;
+  padding: 130px 12% 100px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -79,11 +91,11 @@ footer > a:last-child {
 }
 
 .hero h1 {
-  font-size: clamp(76px, 12vw, 160px);
+  font-size: clamp(80px, 13vw, 175px);
   font-weight: 400;
-  line-height: 0.95;
-  letter-spacing: -8px;
-  margin: 42px 0 55px;
+  line-height: 0.9;
+  letter-spacing: -9px;
+  margin: 45px 0 65px;
 }
 
 .hero h1 em,
@@ -101,29 +113,43 @@ footer > a:last-child {
 .hero-bottom p {
   color: #aaa69f;
   font-size: 14px;
-  line-height: 1.8;
+  line-height: 1.9;
 }
 
 .hero-bottom a {
-  padding-bottom: 5px;
+  padding-bottom: 7px;
   border-bottom: 1px solid #625d54;
+  transition: color 0.3s ease;
 }
 
+.hero-bottom a:hover {
+  color: white;
+}
+
+/* PORTFOLIO */
+
 .portfolio {
-  padding: 70px 7% 130px;
+  padding: 90px 9% 160px;
 }
 
 .section-heading {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 35px;
+  margin-bottom: 55px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #292929;
 }
 
 .photo-grid {
   display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
-  gap: 65px 35px;
+  grid-template-columns: 1.15fr 0.85fr;
+  column-gap: 9%;
+  row-gap: 110px;
   align-items: start;
+}
+
+.photo-grid article {
+  min-width: 0;
 }
 
 .photo-grid article img {
@@ -131,11 +157,14 @@ footer > a:last-child {
   width: 100%;
   object-fit: cover;
   filter: saturate(0.82);
-  transition: filter 0.5s ease;
+  transition:
+    filter 0.7s ease,
+    transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .photo-grid article:hover img {
   filter: saturate(1);
+  transform: scale(1.015);
 }
 
 .photo-large img {
@@ -143,7 +172,7 @@ footer > a:last-child {
 }
 
 .photo-small {
-  margin-top: 170px;
+  margin-top: 190px;
 }
 
 .photo-small img {
@@ -153,7 +182,7 @@ footer > a:last-child {
 .photo-caption {
   display: flex;
   justify-content: space-between;
-  padding-top: 15px;
+  padding-top: 17px;
   color: var(--muted);
   font-size: 11px;
 }
@@ -162,29 +191,35 @@ footer > a:last-child {
   font-size: 13px;
   color: var(--foreground);
   font-weight: 400;
-  margin-bottom: 6px;
+  margin-bottom: 7px;
+  letter-spacing: 0.3px;
 }
 
+/* ABOUT */
+
 .about {
-  padding: 140px 12%;
+  padding: 160px 12%;
   border-top: 1px solid #292929;
 }
 
 .about h2 {
-  font-size: clamp(48px, 8vw, 95px);
-  line-height: 1.08;
+  font-size: clamp(55px, 8vw, 105px);
+  line-height: 1.05;
   font-weight: 400;
-  margin: 35px 0;
-  letter-spacing: -3px;
+  margin: 40px 0;
+  letter-spacing: -4px;
 }
 
 .about-note {
   font-size: 13px;
   color: var(--muted);
+  line-height: 1.8;
 }
 
+/* FOOTER */
+
 footer {
-  min-height: 110px;
+  min-height: 120px;
   padding: 30px 7%;
   border-top: 1px solid #292929;
   display: flex;
@@ -192,15 +227,21 @@ footer {
   align-items: center;
 }
 
+/* MOBILE */
+
 @media (max-width: 700px) {
   .navigation {
     height: 75px;
     padding: 0 6%;
   }
 
+  .logo {
+    font-size: 22px;
+  }
+
   .nav-links {
-    gap: 17px;
-    font-size: 10px;
+    gap: 15px;
+    font-size: 9px;
   }
 
   .hero {
@@ -209,23 +250,28 @@ footer {
   }
 
   .hero h1 {
-    font-size: 76px;
-    letter-spacing: -4px;
+    font-size: clamp(65px, 15vw, 95px);
+    letter-spacing: -5px;
+    margin: 40px 0 50px;
   }
 
   .hero-bottom {
-    gap: 25px;
+    gap: 30px;
     align-items: start;
     flex-direction: column;
   }
 
   .portfolio {
-    padding: 60px 6% 90px;
+    padding: 65px 6% 100px;
+  }
+
+  .section-heading {
+    margin-bottom: 35px;
   }
 
   .photo-grid {
     grid-template-columns: 1fr;
-    gap: 45px;
+    row-gap: 55px;
   }
 
   .photo-small {
@@ -233,7 +279,12 @@ footer {
   }
 
   .about {
-    padding: 100px 7%;
+    padding: 110px 7%;
+  }
+
+  .about h2 {
+    font-size: 58px;
+    letter-spacing: -2px;
   }
 
   footer {
@@ -241,3 +292,4 @@ footer {
     flex-wrap: wrap;
   }
 }
+```
