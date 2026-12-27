@@ -171,18 +171,12 @@ footer > a:last-child {
 
 .section-heading {
   align-items: center;
-}
-
-/* Equal sides keep the shuffle button exactly centered */
-.section-heading > span {
-  flex: 1;
-}
-
-.section-heading > span:last-child {
-  text-align: right;
+  justify-content: flex-start;
+  gap: 28px;
 }
 
 .shuffle-button {
+  margin-left: auto;
   padding: 11px 20px;
   border: 1px solid #625d54;
   background: transparent;
@@ -196,6 +190,16 @@ footer > a:last-child {
 .shuffle-button:hover {
   background: var(--foreground);
   color: var(--background);
+}
+
+@media (max-width: 700px) {
+  .section-heading {
+    gap: 14px;
+  }
+
+  .shuffle-button {
+    padding: 10px 14px;
+  }
 }
 
 .photo-mix {

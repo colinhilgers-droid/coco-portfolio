@@ -302,6 +302,7 @@ export default function PhotoGallery({ photos: savedPhotos }: { photos: Photo[] 
     <>
       <div className="section-heading">
         <span>SELECTED WORK</span>
+        <span>{String(photos.length).padStart(2, "0")} PHOTOS</span>
         {photos.length > 1 && (
           <button
             type="button"
@@ -312,7 +313,6 @@ export default function PhotoGallery({ photos: savedPhotos }: { photos: Photo[] 
             SHUFFLE ↻
           </button>
         )}
-        <span>{String(photos.length).padStart(2, "0")} PHOTOS</span>
       </div>
 
       <div className={isMixing ? "photo-mix is-mixing" : "photo-mix"}>
