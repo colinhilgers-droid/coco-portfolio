@@ -228,9 +228,9 @@ export default function ThreadLine() {
           );
         }
 
-        // Back to the left between the heading and the first photos
+        // Back to the left, then dive behind the first photo
         const gap = (headingBox.bottom + gridBox.top) / 2;
-        points.push({ x: width * 0.62, y: gap - 4 }, { x: width * 0.36, y: gap + 2 });
+        points.push({ x: width * 0.64, y: gap - 6 }, { x: width * 0.42, y: gap + 16 });
 
         // Titles of the photos, grouped by rows
         const captions = all(".photo-grid article .photo-caption").map((caption) => {
@@ -289,22 +289,56 @@ export default function ThreadLine() {
         };
         const inside = isPhone ? 34 : 60;
 
+        // How the line reaches each row: "under" crosses behind the photos in
+        // diagonal, "right" and "left" turn in the free space beside them.
+        type Way = "under" | "right" | "left";
+        const ways: Way[] = [];
+        let unders = 0;
+        rows.forEach((_, i) => {
+          const before = ways[i - 1];
+          if (before === "right") ways.push("left");
+          else if (unders < 3) ways.push("under");
+          else ways.push("right");
+          unders = ways[i] === "under" ? unders + 1 : 0;
+        });
+
         let previousY = gap;
         let enter = inside;
         let goRight = true;
-        rows.forEach((row) => {
+        const ringOf = (caption: Box) => (caption.bottom - caption.top) / 2 + padY;
+
+        rows.forEach((row, index) => {
+          const way = ways[index];
+          const nextWay = ways[index + 1];
+          goRight = way !== "right";
           row.sort((a, b) => (goRight ? a.left - b.left : b.left - a.left));
-          // Arrive under the first title, so that its letters are never crossed
-          const ring = ((row[0].bottom - row[0].top) / 2 + padY) * 0.95;
-          points.push(
-            ...swing(
-              !goRight,
-              previousY,
-              goRight ? row[0].cy + ring : row[0].cy + ring * 0.6,
-              enter,
-              goRight ? -4 : inside
-            )
-          );
+
+          const first = row[0];
+          const last = row[row.length - 1];
+          const next = rows[index + 1];
+          const target = next && next.reduce((a, b) => (b.left < a.left ? b : a));
+          const crossesBack =
+            nextWay === "under" && !!target && last.left - target.left > width * 0.2;
+
+          if (way === "under") {
+            // Come out from behind the photo, on the right of the title
+            points.push({
+              x: first.right + (isPhone ? 62 : 118),
+              y: first.cy - (isPhone ? 36 : 52),
+            });
+          } else {
+            // Arrive under the first title, so that its letters are never crossed
+            const ring = ringOf(first) * 0.95;
+            points.push(
+              ...swing(
+                way === "right",
+                previousY,
+                goRight ? first.cy + ring : first.cy + ring * 0.6,
+                enter,
+                goRight ? -4 : inside
+              )
+            );
+          }
 
           row.forEach((caption, i) => {
             const before = row[i - 1];
@@ -317,27 +351,53 @@ export default function ThreadLine() {
                 y: (before.cy + caption.cy) / 2 - 7,
               });
             }
-            points.push(
-              ...(goRight
-                ? circle(caption, padX, padY, 108, 108 - 400)
-                : circle(caption, padX, padY, 70, 70 + 400))
-            );
+
+            let from = goRight ? 108 : 70;
+            let to = goRight ? 108 - 400 : 70 + 400;
+            if (way === "under" && i === 0) {
+              // Turn the other way round, and leave to the right (or to the left)
+              from = 58;
+              to = row.length === 1 && crossesBack ? 58 + 400 : 58 + 590;
+            } else if (goRight && i === row.length - 1 && crossesBack) {
+              // Turn back towards the left
+              to = 108 - 592;
+            }
+            points.push(...circle(caption, padX, padY, from, to));
           });
 
-          const end = row[row.length - 1];
-          previousY = end.cy + ((end.bottom - end.top) / 2 + padY) * 1.08;
-          // Keep moving in the same direction after the last circle of the row
-          const exitX = end.cx - ((end.right - end.left) / 2 + padX) * 0.42;
-          enter = goRight ? inside : Math.min(inside, exitX - edge - 12);
-          goRight = !goRight;
+          previousY = last.cy + ringOf(last) * 1.08;
+          enter = inside;
+          if (!goRight) {
+            // Keep moving in the same direction after the last circle of the row
+            const exitX = last.cx - ((last.right - last.left) / 2 + padX) * 0.42;
+            enter = Math.min(inside, exitX - edge - 12);
+          } else if (way === "under" && row.length === 1) {
+            previousY = last.cy - 2;
+          }
+
+          if (nextWay === "under" && target) {
+            const middle = (last.cy + target.cy) / 2;
+            if (crossesBack) {
+              // Long diagonal behind the photos of the next row
+              points.push({
+                x: last.left - (isPhone ? 40 : 95),
+                y: last.cy + ringOf(last) + 6,
+              });
+            } else {
+              // Same side: a hidden loop behind the next photo
+              points.push(
+                { x: last.right + width * 0.16, y: last.cy + 8 },
+                { x: last.right + width * 0.25, y: middle }
+              );
+            }
+          }
         });
 
         // 4. Down to the contact link
         if (about && footerLink) {
           const aboutBox = box(about);
           const linkBox = box(footerLink);
-          const wasRight = !goRight;
-          if (wasRight) {
+          if (goRight) {
             const turnY = aboutBox.top - (isPhone ? 22 : 40);
             points.push(...swing(true, previousY, turnY, inside, inside));
             previousY = turnY;
