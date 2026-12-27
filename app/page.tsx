@@ -1,4 +1,6 @@
+
 import { supabase } from "../lib/supabase";
+import PhotoGallery from "./PhotoGallery";
 
 export default async function Home() {
   const { data: photographs, error } = await supabase
@@ -51,22 +53,7 @@ export default async function Home() {
           <span>{String(photos.length).padStart(2, "0")} PHOTOS</span>
         </div>
 
-        <div className="photo-grid">
-          {photos.map((photo) => (
-            <article className={photo.className} key={photo.id}>
-              <img
-                src={photo.image}
-                alt={photo.title || "COCO photography"}
-              />
-              <div className="photo-caption">
-                <div>
-                  <h2>{photo.title || "Untitled"}</h2>
-                  <span>{photo.location || ""}</span>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
+        <PhotoGallery photos={photos} />
 
         {photos.length === 0 && (
           <p className="about-note">
