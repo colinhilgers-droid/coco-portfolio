@@ -6,6 +6,18 @@ import { supabase } from "../../lib/supabase";
 
 const ADMIN_ID = "bcc68b48-9c17-464b-b4e4-459124d64398";
 
+type Photo = {
+  id: string;
+  title: string | null;
+  location: string | null;
+  taken_at: string | null;
+  storage_path: string;
+  sort_order: number;
+  is_published: boolean;
+  created_at: string;
+  image: string;
+};
+
 export default function AdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,14 +29,41 @@ export default function AdminPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+
+  async function loadPhotos() {
+    const { data, error } = await supabase
+      .from("photos")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      setMessage("Error loading photos: " + error.message);
+      return;
+    }
+
+    const formattedPhotos = (data || []).map((photo) => ({
+      ...photo,
+      image: supabase.storage
+        .from("portfolio")
+        .getPublicUrl(photo.storage_path).data.publicUrl,
+    }));
+
+    setPhotos(formattedPhotos);
+  }
+
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(async ({ data }) => {
       const currentUser = data.session?.user;
 
       if (currentUser?.id === ADMIN_ID) {
         setUser(currentUser);
+        await loadPhotos();
       } else if (currentUser) {
-        supabase.auth.signOut();
+        await supabase.auth.signOut();
       }
     });
   }, []);
@@ -44,9 +83,51 @@ export default function AdminPage() {
       setMessage("Login failed or access denied.");
     } else {
       setUser(data.user);
+      await loadPhotos();
     }
 
     setLoading(false);
+  }
+
+  function handleDragStart(index: number) {
+    setDraggedIndex(index);
+  }
+
+  function handleDrop(index: number) {
+    if (draggedIndex === null || draggedIndex === index) {
+      setDraggedIndex(null);
+      return;
+    }
+
+    const reordered = [...photos];
+    const [movedPhoto] = reordered.splice(draggedIndex, 1);
+    reordered.splice(index, 0, movedPhoto);
+
+    setPhotos(reordered);
+    setDraggedIndex(null);
+    setMessage("New order ready. Don't forget to save.");
+  }
+
+  async function saveOrder() {
+    setSavingOrder(true);
+    setMessage("Saving new order...");
+
+    for (let index = 0; index < photos.length; index++) {
+      const { error } = await supabase
+        .from("photos")
+        .update({ sort_order: index })
+        .eq("id", photos[index].id);
+
+      if (error) {
+        setMessage("Error saving order: " + error.message);
+        setSavingOrder(false);
+        return;
+      }
+    }
+
+    setMessage("Photo order saved successfully!");
+    await loadPhotos();
+    setSavingOrder(false);
   }
 
   async function handleUpload(e: React.FormEvent<HTMLFormElement>) {
@@ -60,7 +141,12 @@ export default function AdminPage() {
     let success = 0;
     const errors: string[] = [];
 
-    for (const file of files) {
+    const highestOrder = photos.reduce(
+      (max, photo) => Math.max(max, photo.sort_order || 0),
+      -1
+    );
+
+    for (const [index, file] of files.entries()) {
       const extension =
         file.name.split(".").pop()?.toLowerCase() || "jpg";
 
@@ -74,9 +160,7 @@ export default function AdminPage() {
         });
 
       if (uploadError) {
-        errors.push(
-          `${file.name}: STORAGE - ${uploadError.message}`
-        );
+        errors.push(`${file.name}: STORAGE - ${uploadError.message}`);
         continue;
       }
 
@@ -88,14 +172,12 @@ export default function AdminPage() {
           taken_at: date || null,
           storage_path: path,
           is_published: published,
+          sort_order: highestOrder + index + 1,
         });
 
       if (insertError) {
         await supabase.storage.from("portfolio").remove([path]);
-
-        errors.push(
-          `${file.name}: DATABASE - ${insertError.message}`
-        );
+        errors.push(`${file.name}: DATABASE - ${insertError.message}`);
       } else {
         success++;
       }
@@ -106,12 +188,14 @@ export default function AdminPage() {
     );
 
     setFiles([]);
+    await loadPhotos();
     setLoading(false);
   }
 
   async function handleLogout() {
     await supabase.auth.signOut();
     setUser(null);
+    setPhotos([]);
   }
 
   const inputStyle: React.CSSProperties = {
@@ -148,7 +232,7 @@ export default function AdminPage() {
         fontFamily: "Arial, sans-serif",
       }}
     >
-      <div style={{ maxWidth: "650px", margin: "0 auto" }}>
+      <div style={{ maxWidth: "850px", margin: "0 auto" }}>
         <h1 style={{ fontSize: "32px", letterSpacing: "4px" }}>
           COCO.
         </h1>
@@ -177,11 +261,7 @@ export default function AdminPage() {
               style={inputStyle}
             />
 
-            <button
-              type="submit"
-              disabled={loading}
-              style={buttonStyle}
-            >
+            <button type="submit" disabled={loading} style={buttonStyle}>
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
@@ -196,9 +276,7 @@ export default function AdminPage() {
                 marginBottom: "35px",
               }}
             >
-              <p style={{ color: "#999" }}>
-                Photo administration
-              </p>
+              <p style={{ color: "#999" }}>Photo administration</p>
 
               <button
                 onClick={handleLogout}
@@ -213,6 +291,86 @@ export default function AdminPage() {
                 Log out
               </button>
             </div>
+
+            <section style={{ marginBottom: "65px" }}>
+              <h2 style={{ fontSize: "22px", marginBottom: "10px" }}>
+                Manage photographs
+              </h2>
+
+              <p style={{ color: "#999", marginBottom: "25px", fontSize: "13px" }}>
+                Drag and drop your photos to change their order.
+                The first photo will appear first on your portfolio.
+              </p>
+
+              <div style={{ display: "grid", gap: "12px" }}>
+                {photos.map((photo, index) => (
+                  <div
+                    key={photo.id}
+                    draggable
+                    onDragStart={() => handleDragStart(index)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => handleDrop(index)}
+                    onDragEnd={() => setDraggedIndex(null)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "16px",
+                      padding: "12px",
+                      background: "#1C1C1C",
+                      border: "1px solid #333",
+                      cursor: "grab",
+                      opacity: draggedIndex === index ? 0.4 : 1,
+                    }}
+                  >
+                    <span style={{ color: "#999", fontSize: "18px" }}>
+                      ⠿
+                    </span>
+
+                    <span style={{ color: "#999", width: "22px" }}>
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+
+                    <img
+                      src={photo.image}
+                      alt={photo.title || "Photograph"}
+                      style={{
+                        width: "75px",
+                        height: "90px",
+                        objectFit: "cover",
+                      }}
+                    />
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ fontSize: "14px", marginBottom: "7px", overflowWrap: "anywhere" }}>
+                        {photo.title || "Untitled"}
+                      </p>
+                      <p style={{ fontSize: "12px", color: "#888" }}>
+                        {photo.location || "No location"}
+                      </p>
+                      <p style={{ fontSize: "11px", color: photo.is_published ? "#9cba9c" : "#b9a17c", marginTop: "6px" }}>
+                        {photo.is_published ? "Published" : "Unpublished"}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {photos.length === 0 && (
+                <p style={{ color: "#999" }}>No photographs yet.</p>
+              )}
+
+              <button
+                onClick={saveOrder}
+                disabled={savingOrder || photos.length === 0}
+                style={{
+                  ...buttonStyle,
+                  marginTop: "25px",
+                  opacity: savingOrder || photos.length === 0 ? 0.5 : 1,
+                }}
+              >
+                {savingOrder ? "Saving..." : "Save photo order"}
+              </button>
+            </section>
 
             <form onSubmit={handleUpload}>
               <h2 style={{ fontSize: "22px", marginBottom: "10px" }}>
@@ -276,13 +434,10 @@ export default function AdminPage() {
                 disabled={loading || files.length === 0}
                 style={{
                   ...buttonStyle,
-                  opacity:
-                    loading || files.length === 0 ? 0.5 : 1,
+                  opacity: loading || files.length === 0 ? 0.5 : 1,
                 }}
               >
-                {loading
-                  ? "Uploading..."
-                  : `Upload ${files.length} photo(s)`}
+                {loading ? "Uploading..." : `Upload ${files.length} photo(s)`}
               </button>
             </form>
           </>
